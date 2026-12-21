@@ -36,11 +36,12 @@ namespace BALLxPITLocalCoop.Input
                 _angle = initial;
             }
 
-            _angle = Math.Max(min, Math.Min(max, _angle));
+            bool fullCircle = CoopAimRules.IsFullCircle(min, max);
+            if (!fullCircle) _angle = Math.Max(min, Math.Min(max, _angle));
             if (_frame != frame)
             {
                 _frame = frame;
-                _angle = CoopAimRules.TurnDegrees(_angle, target, speed * Math.Max(0f, seconds));
+                _angle = CoopAimRules.TurnDegrees(_angle, target, speed * Math.Max(0f, seconds), fullCircle);
             }
             return _angle;
         }

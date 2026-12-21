@@ -247,8 +247,71 @@ namespace BALLxPITLocalCoop.Core
             return CoopProgression.State.Unlocked.Contains((int)type) || (int)type <= 1;
         }
 
-        public static string CharacterRequirement(CharType type) =>
-            CoopLocalization.Text("Unlock in town / by playing", "Débloquer au village / en jouant");
+        /// <summary>Unlocked, and not away on a mission. The base game refuses to send those characters into the pit.</summary>
+        public static bool CanPick(CharType type) => Unlocked(type) && !IsAway(type);
+
+        public static bool IsAway(CharType type)
+        {
+            try
+            {
+                CharMetaInst meta = CoopProgression.FindCharMeta(type);
+                return meta != null && meta.IsUnlocked && !meta.CanBeSentToBattle();
+            }
+            catch { return false; }
+        }
+
+        private static readonly Dictionary<CharType, BuildingInfo> HousingByChar = new Dictionary<CharType, BuildingInfo>();
+
+        /// <summary>Characters join when their house is built in town, so name that house and the step still missing.</summary>
+        public static string CharacterRequirement(CharType type)
+        {
+            if (IsAway(type))
+            {
+                return CoopLocalization.Text("Away on a mission, back later", "Parti en mission, de retour plus tard");
+            }
+            try
+            {
+                BuildingInfo house = HousingFor(type);
+                if (house != null)
+                {
+                    string translated = CoopLocalization.Translate(house.GetNameSlug());
+                    string name = CoopLocalization.IsValidTranslation(translated) ? translated : house.Name;
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        return HasBlueprint(house.Type)
+                            ? CoopLocalization.Text($"Build the {name} in town", $"Construisez en ville : {name}")
+                            : CoopLocalization.Text($"Find the {name} blueprint, then build it in town", $"Trouvez le plan, puis construisez : {name}");
+                    }
+                }
+            }
+            catch { }
+            return CoopLocalization.Text("Unlock in town / by playing", "Débloquer au village / en jouant");
+        }
+
+        private static BuildingInfo HousingFor(CharType type)
+        {
+            if (HousingByChar.Count == 0 && InfoDB.I?.Buildings != null)
+            {
+                foreach (BuildingInfo building in InfoDB.I.Buildings)
+                {
+                    if (building == null || building.Cat != BuildingCat.kHousing) continue;
+                    CharType resident = BuildingUtl.GetHousingChar(building.Type);
+                    if (!HousingByChar.ContainsKey(resident)) HousingByChar[resident] = building;
+                }
+            }
+            return HousingByChar.TryGetValue(type, out BuildingInfo found) ? found : null;
+        }
+
+        private static bool HasBlueprint(BuildingType type)
+        {
+            var blueprints = MetaSaveData.I?.Blueprints;
+            if (blueprints == null) return false;
+            foreach (BlueprintInst blueprint in blueprints)
+            {
+                if (blueprint != null && blueprint.TgtBuilding == type) return blueprint.HasBlueprint;
+            }
+            return false;
+        }
 
         public static bool IsLevelCleared(LevelInfo level)
         {

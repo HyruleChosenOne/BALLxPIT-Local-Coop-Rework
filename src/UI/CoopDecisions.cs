@@ -127,6 +127,11 @@ namespace BALLxPITLocalCoop.UI
         private static bool _awaitResume;
         private static float _armedAt;
 
+        // Characters that pick their own upgrades in the base game keep doing so here, one player at a time.
+        private const float AutoPickShowSeconds = 1.4f;
+        private static readonly bool[] AutoLocked = new bool[2];
+        private static float _autoCommitAt;
+
         private static LocalizationParamsManager _descriptionParams;
         private static bool _descriptionWarningLogged;
 
@@ -248,7 +253,7 @@ namespace BALLxPITLocalCoop.UI
         }
 
         private static bool CanOpen() =>
-            !CoopMode.Enabled || BattleSaveData.I == null || !BattleSaveData.I.CompletedLevel;
+            !CoopMode.Enabled || BattleSaveData.I == null || !BattleSaveData.I.IsGameplayOver();
 
         private static void Open(LevelUpUI __instance)
         {
@@ -475,6 +480,20 @@ namespace BALLxPITLocalCoop.UI
             }
             catch { }
             return info != null && !string.IsNullOrEmpty(info.Name) ? info.Name : CoopLocalization.PrettifyEnumName(type.ToString());
+        }
+
+        /// <summary>Description of an item a player already owns, with that player's own numbers filled in.</summary>
+        internal static string OwnedItemDescription(int slot, UpgradeInfo info, int level)
+        {
+            string text = string.Empty;
+            try
+            {
+                Action read = () => text = Description(info, level);
+                if (slot == 0) CoopCharacterRuntime.ForPrimary(read);
+                else CoopCharacterRuntime.ForSecond(read);
+            }
+            catch { }
+            return text;
         }
 
         private static string Description(UpgradeInfo info, int level = 1)
@@ -1356,6 +1375,8 @@ namespace BALLxPITLocalCoop.UI
             try { UI.RefreshRerolls(); } catch { }
 
             Gate.Reset();
+            AutoLocked[0] = AutoLocked[1] = false;
+            _autoCommitAt = 0f;
             BuildSlot(0, forcePopulate: true);
             BuildSlot(1);
             _started = true;
@@ -1390,8 +1411,147 @@ namespace BALLxPITLocalCoop.UI
                 if (Gate.Ready[0] && Gate.Ready[1])
                 {
                     Commit();
+                    return;
                 }
             }
+
+            for (int slot = 0; slot < 2; slot++)
+            {
+                if (!Gate.Ready[slot] && PicksOwnUpgrades(slot)) AutoPickSlot(slot);
+            }
+        }
+
+        private static bool PicksOwnUpgrades(int slot)
+        {
+            try
+            {
+                CharInfo info = CoopCharacterRuntime.CharacterFor(slot)?.GetInfo();
+                return info != null && info.HasProp(CharProp.kAutopickUpgrades);
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Chooses for a character with the auto-pick trait. Same priorities as the native autopicker: evolutions,
+        /// then the best-scoring fusion, then fission; on a level-up it favours evolutions, owned items and synergies.
+        /// </summary>
+        private static void AutoPickSlot(int slot)
+        {
+            try
+            {
+                Action choose = () =>
+                {
+                    if (UI.Type == LevelUpType.kFuser) AutoPickFuser(slot);
+                    else Gate.Index[slot] = AutoPickLevelUpIndex(slot);
+                };
+                if (slot == 0) CoopCharacterRuntime.ForPrimary(choose);
+                else CoopCharacterRuntime.ForSecond(choose);
+            }
+            catch (Exception ex)
+            {
+                // Leave the slot under manual control instead of stalling the run.
+                Plugin.Logger?.LogWarning($"P{slot + 1} automatic pick failed: {ex.Message}");
+                return;
+            }
+
+            if (Options[slot].Count == 0) return;
+            Gate.Index[slot] = Mathf.Clamp(Gate.Index[slot], 0, Options[slot].Count - 1);
+            Banishing[slot] = false;
+            AutoLocked[slot] = true;
+            Gate.Confirm(slot, connected: true);
+            _autoCommitAt = Time.unscaledTime + AutoPickShowSeconds;
+        }
+
+        private static void AutoPickFuser(int slot)
+        {
+            if (AllFuserEvos[slot].Count > 0)
+            {
+                InFuserCategoryMenu[slot] = false;
+                ActiveFuserCategory[slot] = FuserCategory.Evolution;
+                Options[slot].Clear();
+                Options[slot].AddRange(AllFuserEvos[slot]);
+                Gate.Index[slot] = UnityEngine.Random.Range(0, Options[slot].Count);
+                return;
+            }
+
+            bool canFuse = true;
+            try
+            {
+                CharInfo info = CoopCharacterRuntime.CharacterFor(slot)?.GetInfo();
+                canFuse = info == null || !info.HasProp(CharProp.kAllInOne);
+            }
+            catch { }
+
+            if (canFuse && AllFuserCombos[slot].Count > 0)
+            {
+                InFuserCategoryMenu[slot] = false;
+                ActiveFuserCategory[slot] = FuserCategory.Fusion;
+                Options[slot].Clear();
+                Options[slot].AddRange(AllFuserCombos[slot]);
+                float best = float.MinValue;
+                for (int i = 0; i < Options[slot].Count; i++)
+                {
+                    HeroCombo? combo = Options[slot][i].Combo;
+                    if (!combo.HasValue) continue;
+                    float score = UI.GetComboScore(combo.Value.Idx1, combo.Value) + UnityEngine.Random.value * 0.01f;
+                    if (score > best)
+                    {
+                        best = score;
+                        Gate.Index[slot] = i;
+                    }
+                }
+                return;
+            }
+
+            InFuserCategoryMenu[slot] = true;
+            FuserCategoryIndex[slot] = (int)FuserCategory.Fission;
+            ActiveFuserCategory[slot] = FuserCategory.Fission;
+            Options[slot].Clear();
+            if (FissionOptions[slot] != null) Options[slot].Add(FissionOptions[slot]);
+            Gate.Index[slot] = 0;
+        }
+
+        private static int AutoPickLevelUpIndex(int slot)
+        {
+            bool needsHeal = CoopVitals.Life.Health[slot] < CoopVitals.Life.Maximum[slot] * 0.75f;
+            var heroes = BattleSaveData.I?.Heroes;
+            int bestIndex = 0;
+            float best = float.MinValue;
+            for (int i = 0; i < Options[slot].Count; i++)
+            {
+                Option option = Options[slot][i];
+                float score = UnityEngine.Random.value;
+                UpgradeChoice upgrade = option.Upgrade;
+                if (upgrade?.Info != null)
+                {
+                    score += 10f;
+                    if (upgrade.Info.IsMerged()) score += 10f;
+                    if (!upgrade.IsNew) score += 1f;
+                    HeroInfo hero = upgrade.Info.TryCast<HeroInfo>();
+                    if (hero != null && upgrade.IsNew && heroes != null)
+                    {
+                        for (int h = 0; h < heroes.Count; h++)
+                        {
+                            HeroInfo owned = heroes[h]?.GetInfo();
+                            if (owned != null && hero.HasSynergy(owned))
+                            {
+                                score += 1.25f;
+                                break;
+                            }
+                        }
+                    }
+                }
+                else if (option.IsHealFallback == needsHeal)
+                {
+                    score += 2f;
+                }
+                if (score > best)
+                {
+                    best = score;
+                    bestIndex = i;
+                }
+            }
+            return bestIndex;
         }
 
         // --- Deterministic Frame Tick (Update + Render) ---
@@ -1455,6 +1615,15 @@ namespace BALLxPITLocalCoop.UI
 
             for (int slot = 0; slot < 2; slot++)
             {
+                if (AutoLocked[slot])
+                {
+                    OverlayInput.ConsumeActionClicked("confirm_" + slot);
+                    OverlayInput.ConsumeActionClicked("reroll_" + slot);
+                    OverlayInput.ConsumeActionClicked("banish_" + slot);
+                    OverlayInput.TryGetClickedOptionIndex(slot, out _);
+                    continue;
+                }
+
                 if (isFuser && InFuserCategoryMenu[slot] && !CoopVitals.Down(slot))
                 {
                     ReadDecisionInput(slot, out float catMoveX, out bool catConfirm, out bool catCancel, out _, out _);
@@ -1623,7 +1792,7 @@ namespace BALLxPITLocalCoop.UI
                 return;
             }
 
-            if (Gate.Complete)
+            if (Gate.Complete && Time.unscaledTime >= _autoCommitAt)
             {
                 Commit();
             }
@@ -1704,6 +1873,11 @@ namespace BALLxPITLocalCoop.UI
                 Banishing[other] = false;
                 Gate.ResetSlot(other);
                 BuildSlot(other, forcePopulate: true);
+                if (AutoLocked[other])
+                {
+                    AutoLocked[other] = false;
+                    if (!Gate.Ready[other]) AutoPickSlot(other);
+                }
             }
         }
 
@@ -2034,6 +2208,10 @@ namespace BALLxPITLocalCoop.UI
                    $"   |   <color=#78E69C>{CoopLocalization.Text("HP", "PV")} {curHp}/{maxHp}</color>";
         }
 
+        private static string ReadyLabel(int slot) => AutoLocked[slot]
+            ? CoopLocalization.Text("Chosen automatically", "Choix automatique")
+            : CoopLocalization.Text("Ready! (Undo)", "Prêt ! (Annuler)");
+
         private static void Render()
         {
             if (!_pending || UI == null) return;
@@ -2150,10 +2328,10 @@ namespace BALLxPITLocalCoop.UI
                     string slotRerollText = slotFree > 0
                         ? $"{rerollBase} (<color=#78E69C>{CoopLocalization.Text("FREE", "GRATUIT")} x{slotFree}</color>)"
                         : $"{rerollBase} (<color=#F4C86A>{slotCost}g</color>)";
-                    ChoiceOverlay.SetCardRerollButton(slot, slotCanReroll ? slotRerollText : null, enabled: !Gate.Ready[slot]);
+                    ChoiceOverlay.SetCardRerollButton(slot, slotCanReroll && !AutoLocked[slot] ? slotRerollText : null, enabled: !Gate.Ready[slot]);
                     ChoiceOverlay.SetCardBanishButton(
                         slot,
-                        isFuser
+                        AutoLocked[slot] ? null : isFuser
                             ? CoopLocalization.Text("<- Categories [B]", "<- Catégories [B]")
                             : (canBanish ? $"{CoopLocalization.Text("Banish", "Bannir")} ({banishes})" : null),
                         active: Banishing[slot],
@@ -2161,7 +2339,7 @@ namespace BALLxPITLocalCoop.UI
                     ChoiceOverlay.SetCardConfirmButton(
                         slot,
                         Gate.Ready[slot]
-                            ? CoopLocalization.Text("Ready! (Undo)", "Prêt ! (Annuler)")
+                            ? ReadyLabel(slot)
                             : (Banishing[slot] ? CoopLocalization.Text("Banish Pick", "Bannir ce choix") : CoopLocalization.Text("Confirm", "Confirmer")),
                         active: Gate.Ready[slot],
                         enabled: true);
@@ -2279,7 +2457,7 @@ namespace BALLxPITLocalCoop.UI
             ChoiceOverlay.SetCardConfirmButton(
                 slot,
                 Gate.Ready[slot]
-                    ? CoopLocalization.Text("Ready! (Undo)", "Prêt ! (Annuler)")
+                    ? ReadyLabel(slot)
                     : (catIdx == (int)FuserCategory.Fission
                         ? CoopLocalization.Text("Run Fission", "Lancer Fission")
                         : CoopLocalization.Text("View Offers", "Voir les offres")),

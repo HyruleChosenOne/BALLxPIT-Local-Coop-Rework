@@ -60,6 +60,7 @@ namespace BALLxPITLocalCoop.Core
             HarmonyHelper.SafeInvoke(PlayerTwoRuntime.ResetInstance, "PlayerTwoRuntime.ResetInstance");
             HarmonyHelper.SafeInvoke(PlayerTwoPatches.ResetRound, "PlayerTwoPatches.ResetRound");
             HarmonyHelper.SafeInvoke(CoopCharacterRuntime.ResetRound, "CoopCharacterRuntime.ResetRound");
+            HarmonyHelper.SafeInvoke(CoopTurnRules.ResetRound, "CoopTurnRules.ResetRound");
             HarmonyHelper.SafeInvoke(CoopVitals.ResetRound, "CoopVitals.ResetRound");
             HarmonyHelper.SafeInvoke(CoopPickups.ResetRound, "CoopPickups.ResetRound");
             HarmonyHelper.SafeInvoke(CoopCombat.ResetRound, "CoopCombat.ResetRound");
@@ -77,14 +78,41 @@ namespace BALLxPITLocalCoop.Core
 
     public static class CoopAimRules
     {
+        /// <summary>True for characters that may aim in every direction.</summary>
+        public static bool IsFullCircle(float min, float max) => max - min >= 359f;
+
+        /// <summary>
+        /// Maps a stick or key direction to the closest angle inside [min, max]. The arc may point down
+        /// (characters that shoot from the top of the screen) or cover the full circle.
+        /// </summary>
         public static float TargetDegrees(float x, float y, float min, float max)
         {
-            if (y <= 0f && Math.Abs(x) < 1e-4f)
-            {
-                return (min + max) * 0.5f;
-            }
-            double clampedY = y > 0f ? y : 0.0;
-            return Math.Max(min, Math.Min(max, (float)(Math.Atan2(clampedY, x) * 180.0 / Math.PI)));
+            float centre = (min + max) * 0.5f;
+            if (Math.Abs(x) < 1e-4f && Math.Abs(y) < 1e-4f) return centre;
+            float angle = WrapAround((float)(Math.Atan2(y, x) * 180.0 / Math.PI), centre);
+            if (IsFullCircle(min, max)) return angle;
+            if (Math.Abs(angle - centre) > 179.99f) return centre;
+            return Math.Max(min, Math.Min(max, angle));
+        }
+
+        /// <summary>True when the input points straight away from the arc, where neither edge is the better answer.</summary>
+        public static bool PointsAway(float x, float y, float min, float max)
+        {
+            if (IsFullCircle(min, max)) return false;
+            float centre = (min + max) * 0.5f;
+            return Math.Abs(WrapAround((float)(Math.Atan2(y, x) * 180.0 / Math.PI), centre) - centre) > 165f;
+        }
+
+        private static float WrapAround(float angle, float centre)
+        {
+            while (angle > centre + 180f) angle -= 360f;
+            while (angle <= centre - 180f) angle += 360f;
+            return angle;
+        }
+
+        public static float TurnDegrees(float current, float target, float maxStep, bool shortestPath)
+        {
+            return TurnDegrees(current, shortestPath ? WrapAround(target, current) : target, maxStep);
         }
 
         public static float TurnDegrees(float current, float target, float maxStep)

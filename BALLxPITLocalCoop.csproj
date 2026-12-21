@@ -3,10 +3,10 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>BALLxPITLocalCoop</AssemblyName>
     <RootNamespace>BALLxPITLocalCoop</RootNamespace>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
-    <InformationalVersion>1.0</InformationalVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
+    <InformationalVersion>1.0.1</InformationalVersion>
     <Authors>Hyrule</Authors>
     <Company>Hyrule</Company>
     <Product>BALLxPIT: Local Coop</Product>

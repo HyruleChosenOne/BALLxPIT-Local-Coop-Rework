@@ -68,6 +68,9 @@ namespace BALLxPITLocalCoop.UI
         private static readonly TextMeshProUGUI[,] _skillLevels = new TextMeshProUGUI[2, 16];
         private static RectTransform _xpRect;
         private static TextMeshProUGUI _experienceLabel;
+        private static Image _experienceFill;
+        private static float _shownExperience;
+        private static readonly float[] ShownHealth = { 1f, 1f };
         private static GameObject _toastObj;
         private static TextMeshProUGUI _toastLabel;
         private static string _toastMessage;
@@ -142,6 +145,7 @@ namespace BALLxPITLocalCoop.UI
             Array.Clear(_skillLevels, 0, _skillLevels.Length);
             _xpRect = null;
             _experienceLabel = null;
+            _experienceFill = null;
             _toastObj = null;
             _toastLabel = null;
             _toastMessage = null;
@@ -357,6 +361,7 @@ namespace BALLxPITLocalCoop.UI
             ImageAt("BronzeRim", _xpRect, Vector2.zero, Vector2.one, rimColor);
             ImageAt("InnerBevel", _xpRect, new Vector2(0.006f, 0.04f), new Vector2(0.994f, 0.96f), innerTrim);
             ImageAt("Stone", _xpRect, new Vector2(0.012f, 0.08f), new Vector2(0.988f, 0.92f), new Color(0.065f, 0.044f, 0.078f, 0.97f));
+            _experienceFill = ImageAt("ExperienceFill", _xpRect, new Vector2(0.025f, 0.18f), new Vector2(0.025f, 0.82f), new Color(0.24f, 0.46f, 0.72f, 0.92f));
             _experienceLabel = Text(_xpRect, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f), 17, new Color(0.957f, 0.875f, 0.665f));
             _experienceLabel.alignment = TextAlignmentOptions.Center;
             _experienceLabel.fontStyle = FontStyles.Bold;
@@ -406,6 +411,28 @@ namespace BALLxPITLocalCoop.UI
         private static void ApplyNativeHudSkin()
         {
             if (_nativeSkin || InGameUI.I == null) return;
+            OverlaySkin.Refresh();
+            if (OverlaySkin.Has(OverlaySkin.InnerPanel))
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    if (_hudCards[i] == null) continue;
+                    SkinHudPanel(_hudCards[i], "BronzeRim", "InnerBevel", "DarkStone", "HeaderShade", "PortraitBacking");
+                    SkinHudPanel(_hudCards[i], "PortraitRim");
+                    for (int s = 0; s < 16; s++)
+                    {
+                        if (_skillRims[i, s] == null) continue;
+                        if (OverlaySkin.Apply(_skillRims[i, s], OverlaySkin.Cell, 1f))
+                        {
+                            OverlaySkin.HideChildren(_skillRims[i, s].transform.parent, "SlotStone");
+                        }
+                    }
+                }
+                SkinHudPanel(_xpRect, "BronzeRim", "InnerBevel", "Stone");
+                if (_toastObj != null) SkinHudPanel(_toastObj.transform, "ToastRim", "ToastBg");
+                _nativeSkin = true;
+                return;
+            }
             Sprite ornate = OverlayTheme.OrnateFrameSprite;
             for (int j = 0; j < 2; j++)
             {
@@ -420,6 +447,21 @@ namespace BALLxPITLocalCoop.UI
             _nativeSkin = true;
         }
 
+        private static void SkinHudPanel(Transform parent, string frameName, params string[] flatParts)
+        {
+            Transform frame = parent != null ? parent.Find(frameName) : null;
+            Image image = frame != null ? frame.GetComponent(Il2CppType.Of<Image>())?.TryCast<Image>() : null;
+            if (image == null || !OverlaySkin.Apply(image, OverlaySkin.InnerPanel, 2f)) return;
+            image.color = Color.white;
+            OverlaySkin.HideChildren(parent, flatParts);
+        }
+
+        private static void SetSkillRim(int slot, int index, Color color, Color skinned)
+        {
+            Image rim = _skillRims[slot, index];
+            if (rim != null) rim.color = rim.sprite != null ? skinned : color;
+        }
+
         private static void SetSkillSlot(int slot, int index, UpgradeInfo info, int level)
         {
             if (index >= 16 || info == null) return;
@@ -428,8 +470,9 @@ namespace BALLxPITLocalCoop.UI
             info.ApplyIcon(img);
             img.enabled = img.sprite != null;
             int displayLvl = Math.Max(1, level + 1);
-            if (_skillRims[slot, index] != null)
-                _skillRims[slot, index].color = displayLvl >= 3 ? new Color(0.91f, 0.72f, 0.30f) : new Color(0.580f, 0.408f, 0.243f);
+            SetSkillRim(slot, index,
+                displayLvl >= 3 ? new Color(0.91f, 0.72f, 0.30f) : new Color(0.580f, 0.408f, 0.243f),
+                displayLvl >= 3 ? new Color(1f, 0.90f, 0.52f) : Color.white);
             if (_skillLevelBgs[slot, index] != null)
                 _skillLevelBgs[slot, index].enabled = true;
             _skillLevels[slot, index].color = displayLvl >= 3 ? new Color(0.98f, 0.82f, 0.36f) : new Color(0.96f, 0.94f, 0.88f);
@@ -443,11 +486,33 @@ namespace BALLxPITLocalCoop.UI
             img.transform.parent.gameObject.SetActive(true);
             img.enabled = false;
             img.sprite = null;
-            if (_skillRims[slot, index] != null)
-                _skillRims[slot, index].color = new Color(0.32f, 0.22f, 0.26f, 0.55f);
+            SetSkillRim(slot, index, new Color(0.32f, 0.22f, 0.26f, 0.55f), new Color(0.62f, 0.58f, 0.60f, 0.70f));
             if (_skillLevelBgs[slot, index] != null)
                 _skillLevelBgs[slot, index].enabled = false;
             _skillLevels[slot, index].text = string.Empty;
+        }
+
+        /// <summary>Per-frame part of the HUD: bars glide to their new value and low health pulses.</summary>
+        private static void AnimateBars()
+        {
+            if (BattleSaveData.I == null) return;
+            float step = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
+            for (int i = 0; i < 2; i++)
+            {
+                if (_bars[i] == null) continue;
+                float ratio = Mathf.Clamp01(CoopVitals.Life.Health[i] / Mathf.Max(1f, CoopVitals.Life.Maximum[i]));
+                ShownHealth[i] = ratio <= 0f ? 0f : Mathf.Lerp(ShownHealth[i], ratio, step);
+                _bars[i].rectTransform.anchorMax = new Vector2(0.206f + 0.756f * ShownHealth[i], 0.778f);
+                _bars[i].color = ratio <= 0.25f
+                    ? Color.Lerp(new Color(0.72f, 0.12f, 0.12f), new Color(1f, 0.32f, 0.28f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7f))
+                    : PlayerPalette.GetPlayerColor(i);
+            }
+
+            if (_experienceFill == null || UpgradeMgr.I == null) return;
+            float xp = UpgradeMgr.I.TgtXP > 0 ? Mathf.Clamp01(BattleSaveData.I.CurXP / UpgradeMgr.I.TgtXP) : 0f;
+            // A lower value means a level was gained: restart from empty instead of sliding backwards.
+            _shownExperience = xp < _shownExperience - 0.02f ? 0f : Mathf.Lerp(_shownExperience, xp, step);
+            _experienceFill.rectTransform.anchorMax = new Vector2(0.025f + 0.95f * _shownExperience, 0.82f);
         }
 
         private static void UpdateHud()
@@ -457,7 +522,7 @@ namespace BALLxPITLocalCoop.UI
             if (BattleSaveData.I == null) return;
 
             _experienceLabel.font = OverlayTheme.DisplayFont ?? OverlayTheme.ReadableFont;
-            _experienceLabel.text = $"{CoopLocalization.Text("LV.", "NIV.")} {BattleSaveData.I.UpgradeLvl}  |  XP {BattleSaveData.I.CurXP:0}";
+            _experienceLabel.text = $"{CoopLocalization.Text("LV.", "NIV.")} {BattleSaveData.I.UpgradeLvl}  |  XP {BattleSaveData.I.CurXP:0}{(UpgradeMgr.I != null && UpgradeMgr.I.TgtXP > 0 ? $" / {UpgradeMgr.I.TgtXP}" : string.Empty)}";
 
             for (int i = 0; i < 2; i++)
             {
@@ -484,9 +549,6 @@ namespace BALLxPITLocalCoop.UI
                 }
 
                 _healthLabels[i].text = Mathf.CeilToInt(CoopVitals.Life.Health[i]) + " / " + Mathf.CeilToInt(CoopVitals.Life.Maximum[i]);
-                float ratio = Mathf.Clamp01(CoopVitals.Life.Health[i] / Mathf.Max(1f, CoopVitals.Life.Maximum[i]));
-                _bars[i].rectTransform.anchorMax = new Vector2(0.206f + 0.756f * ratio, 0.778f);
-                _bars[i].color = ratio <= 0.25f ? new Color(1f, 0.24f, 0.22f) : pColor;
 
                 string autoLabel = GamepadRouter.Automatic(i)
                     ? $"<color=#78E69C>{CoopLocalization.Text("AUTO ON", "AUTO OUI")}</color>"
@@ -746,6 +808,7 @@ namespace BALLxPITLocalCoop.UI
                 }
             }
 
+            if (showHud) AnimateBars();
             if (showHud && Time.unscaledTime >= _nextHud)
             {
                 _nextHud = Time.unscaledTime + 0.1f;
@@ -861,6 +924,7 @@ namespace BALLxPITLocalCoop.UI
                 try
                 {
                     GameMgr.I.EnterEndless();
+                    CoopProgression.ReopenForEndless();
                     Player p2 = CoopCharacterRuntime.SecondPlayer;
                     if (p2 != null && Player.I != null)
                     {
@@ -1001,7 +1065,20 @@ namespace BALLxPITLocalCoop.UI
                         + $"\n<color=#C996FF>{CoopLocalization.Text("Top Ball DPS:", "Meilleure balle :")}</color> {evoTag}{topBall} ({topDps:N0}/s)"
                         + $"\n<color=#F4E6D5>{CoopLocalization.Text("Revives:", "Vies :")}</color> {revUsed} {CoopLocalization.Text("used", "utilisées")}  |  {revLeft}/{revMax} {CoopLocalization.Text("left", "restantes")}"
                         + $"\n<color=#5CD6FF>{CoopLocalization.Text("Character XP Earned:", "XP Personnage gagnée :")}</color> +{charXp:N0} XP",
-                    ready: false);
+                    ready: false,
+                    top: 0.735f);
+                CharInfo hero = CoopCharacterRuntime.CharacterFor(i)?.GetInfo();
+                if (hero != null)
+                {
+                    int gained = CoopProgression.LevelsGained(i);
+                    string gainedText = gained > 0
+                        ? $"  <color=#78E69C><b>+{gained} {CoopLocalization.Text(gained == 1 ? "level" : "levels", gained == 1 ? "niveau" : "niveaux")}</b></color>"
+                        : string.Empty;
+                    ChoiceOverlay.SetEquipmentSummary(
+                        i,
+                        $"<b>{CoopMenuUI.CharacterDisplayName(hero)}</b>\n{CoopMenuUI.BuildLevelExpLine(hero)}{gainedText}",
+                        hero.GetIconSprite());
+                }
                 ChoiceOverlay.SetCardConfirmButton(i, null);
             }
 

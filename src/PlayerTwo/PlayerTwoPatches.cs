@@ -599,7 +599,8 @@ namespace BALLxPITLocalCoop.PlayerTwo
 
         private static bool P2MousePosToAimDirPrefix(ref Vector2 __result)
         {
-            if (!PlayerTwoRuntime.IsRuntimeEnabled || !CoopContext.IsPlayerTwoContext || PlayerTwoRuntime.IsEvaluatingMouseAim)
+            if (!PlayerTwoRuntime.IsRuntimeEnabled || !CoopContext.IsPlayerTwoContext || PlayerTwoRuntime.IsEvaluatingMouseAim
+                || PlayerTwoCursor.Active)
             {
                 return true;
             }
@@ -993,6 +994,7 @@ namespace BALLxPITLocalCoop.PlayerTwo
             __state = null;
             if (!PlayerTwoRuntime.IsRuntimeEnabled) return true;
             if (CoopContext.IsPlayerTwoContext) return false;
+            if (!CoopTurnRules.MayShoot(0)) return false;
             if (__instance != null && CoopContext.PlayerTwo != null)
             {
                 __state = BallMgrVirtualizer.EnterWorldBallScope(__instance, 0);
@@ -1003,6 +1005,10 @@ namespace BALLxPITLocalCoop.PlayerTwo
         private static void BallMgrRunBallsFinalizer(BallMgr __instance, BallMgrVirtualizer.WorldBallScope __state)
         {
             BallMgrVirtualizer.ExitWorldBallScope(__instance, __state, reconcileChanges: true);
+            if (__state != null && CoopTurnRules.TurnBased && __instance.GetBallState() != BallState.kIdle && CoopTurnRules.MayShoot(0))
+            {
+                CoopTurnRules.NotifyShotStarted(0);
+            }
         }
 
         public static void RunPlayerTwoBallMgrMaintenance(BallMgr manager, Player playerTwo)

@@ -82,6 +82,8 @@ namespace BALLxPITLocalCoop.UI
                 return;
             }
 
+            ChoiceOverlay.AnimateFrame();
+
             Vector3 mousePos = UnityEngine.Input.mousePosition;
             _mouseMovedThisFrame = _wasVisibleLastFrame && (mousePos - _lastMousePos).sqrMagnitude > 2.5f;
             _lastMousePos = mousePos;
@@ -113,6 +115,7 @@ namespace BALLxPITLocalCoop.UI
                     if (leftClick)
                     {
                         ClickedActions.Add(btn.Id);
+                        OverlaySkin.PlayPress();
                     }
                 }
             }
@@ -240,6 +243,20 @@ namespace BALLxPITLocalCoop.UI
 
         internal static void ApplyActionButtonVisual(ActionButton btn, bool hovered)
         {
+            if (OverlaySkin.Has(OverlaySkin.Button))
+            {
+                bool lit = btn.Enabled && (hovered || btn.Active);
+                string art = lit
+                    ? (hovered && UnityEngine.Input.GetMouseButton(0) ? OverlaySkin.ButtonPressed : OverlaySkin.ButtonHover)
+                    : OverlaySkin.Button;
+                if (!OverlaySkin.Apply(btn.Rim, art, 2f)) OverlaySkin.Apply(btn.Rim, OverlaySkin.Button, 2f);
+                btn.Fill.enabled = false;
+                btn.Rim.color = !btn.Enabled
+                    ? new Color(0.55f, 0.52f, 0.54f, 0.9f)
+                    : (btn.Active ? OverlaySkin.Tint(btn.BaseRim, 0.60f) : Color.white);
+                return;
+            }
+
             if (!btn.Enabled)
             {
                 btn.Rim.color = OverlayTheme.ColBronzeDark;

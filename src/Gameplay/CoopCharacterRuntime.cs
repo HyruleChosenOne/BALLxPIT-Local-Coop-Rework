@@ -202,6 +202,7 @@ namespace BALLxPITLocalCoop.Gameplay
             _secondChar = CoopMode.Character(1);
             BattleSaveData.I.CurChar = _firstChar;
             CharBattleInst.I = _firstChar;
+            CoopTurnRules.Configure(_firstChar, _secondChar);
         }
 
         internal static void OnPlayerTwoSpawned(Player playerTwo)
@@ -249,16 +250,6 @@ namespace BALLxPITLocalCoop.Gameplay
                     }
                     createdList.Add(ctrl);
 
-                    if (count == 1)
-                    {
-                        ctrl.transform.localPosition = Vector3.zero;
-                    }
-                    else
-                    {
-                        float offsetX = i == 0 ? -0.45f : 0.45f;
-                        ctrl.transform.localPosition = new Vector3(offsetX, 0f, 0f);
-                    }
-
                     ctrl.Init();
                     ctrl.SetMoveDir(Vector2.zero);
                     ctrl.SetAimDir(aimDir);
@@ -266,6 +257,11 @@ namespace BALLxPITLocalCoop.Gameplay
                 }
 
                 playerTwo.CharControllers = newControllers;
+                // The game's own layout: mirrored bodies stand side by side, a fused second hero follows behind.
+                for (int i = 0; i < count; i++)
+                {
+                    newControllers[i].transform.localPosition = count == 1 ? Vector3.zero : playerTwo.GetCharDefaultLocalPos(i);
+                }
                 PlayerTwoRuntime.PlayerTwoCharController = newControllers[0];
                 FalconerIsolation.RefreshControllers(FirstPlayer, playerTwo);
 

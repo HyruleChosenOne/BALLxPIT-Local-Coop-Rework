@@ -38,6 +38,11 @@ namespace BALLxPITLocalCoop.UI
         private static bool _syncedLevelUpFonts;
         private static bool _loggedFontPick;
 
+        // The game sets titles in "kingdom" and everything else in "cloak". The SDF versions stay sharp at any size.
+        private static readonly string[] NativeTitleFonts = { "kingdom SDF", "kingdom" };
+        private static readonly string[] NativeBodyFonts = { "cloak SDF", "cloak" };
+        private static bool _hasNativeFonts;
+
         private static Sprite _nativeSlicedFrame;
         private static Sprite _ornateFrameSprite;
         private static Texture2D _ornateFrameTex;
@@ -93,6 +98,8 @@ namespace BALLxPITLocalCoop.UI
                 if (allFonts != null)
                 {
                     StringBuilder fontLog = _loggedFontPick ? null : new StringBuilder();
+                    TMP_FontAsset nativeTitle = FindFont(allFonts, NativeTitleFonts);
+                    TMP_FontAsset nativeBody = FindFont(allFonts, NativeBodyFonts);
                     foreach (UnityEngine.Object obj in allFonts)
                     {
                         TMP_FontAsset f = obj?.TryCast<TMP_FontAsset>();
@@ -112,6 +119,9 @@ namespace BALLxPITLocalCoop.UI
                             _bodyFont ??= f;
                         }
                     }
+                    if (nativeTitle != null) _headerFont = nativeTitle;
+                    if (nativeBody != null) _bodyFont = nativeBody;
+                    _hasNativeFonts = nativeTitle != null && nativeBody != null;
                     if (fontLog != null)
                     {
                         _loggedFontPick = true;
@@ -182,8 +192,21 @@ namespace BALLxPITLocalCoop.UI
             RefreshFontsFromLevelUpUI();
         }
 
+        private static TMP_FontAsset FindFont(Il2CppReferenceArray<UnityEngine.Object> fonts, string[] names)
+        {
+            foreach (string name in names)
+            {
+                foreach (UnityEngine.Object obj in fonts)
+                {
+                    if (obj != null && obj.name == name) return obj.TryCast<TMP_FontAsset>();
+                }
+            }
+            return null;
+        }
+
         public static bool RefreshFontsFromLevelUpUI()
         {
+            if (_hasNativeFonts) return false;
             if (_syncedLevelUpFonts || LevelUpUI.I == null)
             {
                 return false;
@@ -229,7 +252,7 @@ namespace BALLxPITLocalCoop.UI
             {
                 try
                 {
-                    _bodyFontSupportsFrench = _bodyFont.HasCharacters("ÉÈÊËéèêëÀÂÄàâäÎÏîïÔÖôöÙÛÜùûüÇçŒœ");
+                    _bodyFontSupportsFrench = _bodyFont.HasCharacters("ÉÈÊéèêÀÂàâÎîÔôÙÛùûÇçŒœ");
                 }
                 catch { }
             }
@@ -377,6 +400,7 @@ namespace BALLxPITLocalCoop.UI
             _bodyFontSupportsFrench = false;
             _syncedLevelUpFonts = false;
             _loggedFontPick = false;
+            _hasNativeFonts = false;
         }
 
         public static string Sanitize(string text)

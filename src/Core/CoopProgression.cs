@@ -30,9 +30,12 @@ namespace BALLxPITLocalCoop.Core
         private static string _saveDir;
         private static int _loadedProgressSlot = int.MinValue;
         private static bool _charXpAwardedThisRun;
+        private static int _xpAlreadyPaid;
+        private static bool _continuedRun;
         private static bool _p1AwardedByMod;
         private static bool _p2AwardedByMod;
         private static int _p1StartLvl;
+        private static readonly int[] StartLevels = new int[2];
         private static int _p1StartXp;
         private static int _p1StartBattles;
 
@@ -137,7 +140,12 @@ namespace BALLxPITLocalCoop.Core
             _charXpAwardedThisRun = false;
             _p1AwardedByMod = false;
             _p2AwardedByMod = false;
+            _xpAlreadyPaid = 0;
+            _continuedRun = false;
             LastEarnedCharXp = 0;
+
+            StartLevels[0] = FindCharMeta(CoopCharacterRuntime.FirstType)?.Lvl ?? 0;
+            StartLevels[1] = FindCharMeta(CoopCharacterRuntime.SecondType)?.Lvl ?? 0;
 
             CharMetaInst p1Meta = FindCharMeta(CoopCharacterRuntime.FirstType);
             if (p1Meta != null)
@@ -152,6 +160,26 @@ namespace BALLxPITLocalCoop.Core
                 _p1StartXp = 0;
                 _p1StartBattles = 0;
             }
+        }
+
+        /// <summary>Character levels gained by this player's character since the run started.</summary>
+        public static int LevelsGained(int slot)
+        {
+            CharMetaInst meta = FindCharMeta(slot == 0 ? CoopCharacterRuntime.FirstType : CoopCharacterRuntime.SecondType);
+            return meta != null && slot >= 0 && slot < 2 ? Math.Max(0, meta.Lvl - StartLevels[slot]) : 0;
+        }
+
+        /// <summary>
+        /// The stage reward is paid at the victory screen. Continuing into Endless re-opens the payout so that only
+        /// the XP earned on top of it is added when the run really ends.
+        /// </summary>
+        public static void ReopenForEndless()
+        {
+            _xpAlreadyPaid = LastEarnedCharXp;
+            _charXpAwardedThisRun = false;
+            _p1AwardedByMod = false;
+            _p2AwardedByMod = false;
+            _continuedRun = true;
         }
 
         public static void RecordVictory(int phase)
@@ -238,6 +266,11 @@ namespace BALLxPITLocalCoop.Core
                     if (row2 != null && c1 < row2.Length && row2[c1] < curDiff) row2[c1] = curDiff;
                 }
 
+                // The game only checks Player 1's completion achievements, and does so before the credit above.
+                // The check is idempotent, so run it for both characters now that both are recorded.
+                CheckCompletionAchievements(CoopCharacterRuntime.CharacterFor(0));
+                CheckCompletionAchievements(CoopCharacterRuntime.CharacterFor(1));
+
                 SaveMgr.I?.MarkMetaDirty();
                 SaveMgr.I?.SaveMeta();
             }
@@ -245,6 +278,13 @@ namespace BALLxPITLocalCoop.Core
             {
                 Plugin.Logger?.LogWarning($"RecordSpeedTierCompletion failed: {ex.Message}");
             }
+        }
+
+        private static void CheckCompletionAchievements(CharBattleInst character)
+        {
+            if (character == null) return;
+            try { character.CheckCompletionAch(); }
+            catch (Exception ex) { Plugin.Logger?.LogWarning($"Completion achievement check failed: {ex.Message}"); }
         }
 
         private static void CreditCharCompletion(LevelData data, int charIdx, int curDiff, float elapsed)
@@ -362,7 +402,8 @@ namespace BALLxPITLocalCoop.Core
             try
             {
                 int xp = ComputeEarnedCharacterXp(includeEarlyReturn);
-                LastEarnedCharXp = xp;
+                LastEarnedCharXp = Math.Max(xp, _xpAlreadyPaid);
+                xp -= _xpAlreadyPaid;
                 if (xp <= 0)
                 {
                     // Do not increment NumBattles or mark meta dirty on 0-XP immediate quits.
@@ -375,8 +416,8 @@ namespace BALLxPITLocalCoop.Core
                 bool changed = false;
                 if (p1Meta != null && !_p1AwardedByMod)
                 {
-                    bool vanillaAlreadyAwarded = p1Meta.Lvl > _p1StartLvl
-                        || (p1Meta.Lvl == _p1StartLvl && p1Meta.CurXP > _p1StartXp);
+                    bool vanillaAlreadyAwarded = !_continuedRun && (p1Meta.Lvl > _p1StartLvl
+                        || (p1Meta.Lvl == _p1StartLvl && p1Meta.CurXP > _p1StartXp));
                     if (!vanillaAlreadyAwarded)
                     {
                         ApplyXpToChar(p1Meta, xp, incrementBattles: p1Meta.NumBattles == _p1StartBattles);
@@ -387,7 +428,7 @@ namespace BALLxPITLocalCoop.Core
 
                 if (p2Meta != null && !HarmonyHelper.SameNative(p1Meta, p2Meta) && !_p2AwardedByMod)
                 {
-                    ApplyXpToChar(p2Meta, xp, incrementBattles: true);
+                    ApplyXpToChar(p2Meta, xp, incrementBattles: !_continuedRun);
                     _p2AwardedByMod = true;
                     changed = true;
                 }

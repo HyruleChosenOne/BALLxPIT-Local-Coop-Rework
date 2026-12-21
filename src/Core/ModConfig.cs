@@ -31,6 +31,7 @@ namespace BALLxPITLocalCoop.Core
         public static KeyCode KeyAimLeft { get; private set; } = KeyCode.J;
         public static KeyCode KeyAimUp { get; private set; } = KeyCode.I;
         public static KeyCode KeyAimRight { get; private set; } = KeyCode.L;
+        public static KeyCode KeyAimDown { get; private set; } = KeyCode.K;
 
         // [General]
         public static ConfigEntry<bool> EnableHotReload { get; private set; }
@@ -54,6 +55,7 @@ namespace BALLxPITLocalCoop.Core
         public static ConfigEntry<string> AimLeft { get; private set; }
         public static ConfigEntry<string> AimUp { get; private set; }
         public static ConfigEntry<string> AimRight { get; private set; }
+        public static ConfigEntry<string> AimDown { get; private set; }
         public static ConfigEntry<string> P2ColorHex { get; private set; }
 
         // [Gameplay]
@@ -107,6 +109,7 @@ namespace BALLxPITLocalCoop.Core
             AimLeft = _config.Bind("PlayerTwo", "AimLeft", "J", "Rotate P2 aim toward the left native limit (Unity KeyCode name).");
             AimUp = _config.Bind("PlayerTwo", "AimUp", "I", "Rotate P2 aim toward straight up (Unity KeyCode name).");
             AimRight = _config.Bind("PlayerTwo", "AimRight", "L", "Rotate P2 aim toward the right native limit (Unity KeyCode name).");
+            AimDown = _config.Bind("PlayerTwo", "AimDown", "K", "Aim P2 down, for characters that can shoot downward or steer a cursor (Unity KeyCode name).");
             P2ColorHex = _config.Bind("PlayerTwo", "Color", PlayerPalette.DefaultP2ColorHex,
                 "P2 aim cursor and trajectory color as RGB hex (for example 26D9FF or FF6B6B).");
 
@@ -165,6 +168,7 @@ namespace BALLxPITLocalCoop.Core
             KeyAimLeft = ParseKey(AimLeft, KeyCode.J);
             KeyAimUp = ParseKey(AimUp, KeyCode.I);
             KeyAimRight = ParseKey(AimRight, KeyCode.L);
+            KeyAimDown = ParseKey(AimDown, KeyCode.K);
         }
 
         public static KeyCode ParseKey(ConfigEntry<string> entry, KeyCode fallback)
@@ -182,7 +186,7 @@ namespace BALLxPITLocalCoop.Core
 
         public static string GetControlsSummary()
         {
-            return $"move={KeyMoveLeft}/{KeyMoveDown}/{KeyMoveRight}/{KeyMoveUp}, shoot={KeyShoot}, autoshoot={KeyToggleAutoShoot}, aimMode={KeyToggleAimMode}, aim={KeyAimLeft}/{KeyAimUp}/{KeyAimRight}";
+            return $"move={KeyMoveLeft}/{KeyMoveDown}/{KeyMoveRight}/{KeyMoveUp}, shoot={KeyShoot}, autoshoot={KeyToggleAutoShoot}, aimMode={KeyToggleAimMode}, aim={KeyAimLeft}/{KeyAimUp}/{KeyAimRight}/{KeyAimDown}";
         }
 
         public static void Save()

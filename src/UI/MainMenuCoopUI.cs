@@ -418,7 +418,8 @@ namespace BALLxPITLocalCoop.UI
             if (!HarmonyHelper.IsUnityAlive(_splashBannerGo))
             {
                 TMP_Text templateTxt = menu.GetComponentInChildren(Il2CppType.Of<TMP_Text>(), includeInactive: true)?.TryCast<TMP_Text>();
-                TMP_FontAsset font = templateTxt?.font ?? OverlayTheme.DisplayFont ?? OverlayTheme.ReadableFont;
+                OverlayTheme.EnsureFonts(menu);
+                TMP_FontAsset font = OverlayTheme.DisplayFont ?? templateTxt?.font ?? OverlayTheme.ReadableFont;
                 if (font == null)
                 {
                     var fonts = Resources.FindObjectsOfTypeAll(Il2CppType.Of<TMP_FontAsset>());
@@ -470,6 +471,12 @@ namespace BALLxPITLocalCoop.UI
                 Image bg = innerGo.AddComponent(Il2CppType.Of<Image>()).Cast<Image>();
                 bg.color = new Color(0.08f, 0.04f, 0.14f, 0.90f);
                 bg.raycastTarget = false;
+                OverlaySkin.Refresh();
+                if (OverlaySkin.Apply(outer, OverlaySkin.ButtonHover, 1.5f) || OverlaySkin.Apply(outer, OverlaySkin.Button, 1.5f))
+                {
+                    outer.color = Color.white;
+                    bg.enabled = false;
+                }
 
                 GameObject txtGo = new GameObject("Label");
                 txtGo.transform.SetParent(go.transform, false);

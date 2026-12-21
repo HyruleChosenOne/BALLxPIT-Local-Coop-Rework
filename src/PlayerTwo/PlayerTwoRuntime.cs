@@ -26,6 +26,7 @@ namespace BALLxPITLocalCoop.PlayerTwo
         private static Vector2 _moveDir = Vector2.zero;
         private static bool _p2HasExternalAim;
         private static bool _mouseAimActive;
+        private static bool _turnShotArmed = true;
 
         private static bool _isFollowingIntro;
         private static bool _introObservedP1Movement;
@@ -197,6 +198,16 @@ namespace BALLxPITLocalCoop.PlayerTwo
             _nextScanTime = 0f;
         }
 
+        /// <summary>True while the game itself plays P2 (The Radical and any duo that includes that trait).</summary>
+        public static bool IsAutopilot
+        {
+            get
+            {
+                CharBattleInst ch = CoopCharacterRuntime.SecondChar;
+                return ch != null && ch.HasProp(CharProp.kAI);
+            }
+        }
+
         public static void ReapplyAim() => ApplyAim();
         public static void ReapplyMovementOverrides() => ApplyMovementOverrides();
 
@@ -309,6 +320,7 @@ namespace BALLxPITLocalCoop.PlayerTwo
                 // Swap P2 to its independent character & inventory, THEN ensure multi-hero secondary previews!
                 CoopCharacterRuntime.OnPlayerTwoSpawned(_playerTwo);
                 PreviewIsolation.EnsureSecondaryPreviewForPlayerTwo();
+                FaceOwnAimArc();
 
                 Plugin.Logger?.LogInfo("Native P2 created successfully.");
             }
@@ -389,6 +401,22 @@ namespace BALLxPITLocalCoop.PlayerTwo
             if (_playerTwo == null || CoopVitals.Down(1)) return;
             _mouseAimActive = GamepadRouter.P2MouseMode;
 
+            if (IsAutopilot)
+            {
+                // The AI already aimed during Player.MyUpdate; adopt its choice instead of overwriting it.
+                Vector2 aiAim = _playerTwo.GetLastAimDir();
+                if (aiAim.sqrMagnitude > 0.0001f) _aimDir = aiAim.normalized;
+                _p2HasExternalAim = true;
+                return;
+            }
+
+            if (PlayerTwoCursor.Active)
+            {
+                _p2HasExternalAim = false;
+                UpdateFreeCursorAim();
+                return;
+            }
+
             Vector2? padAim = GamepadRouter.GetSecondPlayerAimDirection();
             _p2HasExternalAim = padAim.HasValue;
             if (padAim.HasValue)
@@ -413,20 +441,69 @@ namespace BALLxPITLocalCoop.PlayerTwo
         private static void UpdateKeyboardAim()
         {
             if (!Application.isFocused) return;
-            Vector2 aimInput = Vector2.zero;
-            if (UnityEngine.Input.GetKey(ModConfig.KeyAimLeft)) aimInput.x -= 1f;
-            if (UnityEngine.Input.GetKey(ModConfig.KeyAimRight)) aimInput.x += 1f;
-            if (UnityEngine.Input.GetKey(ModConfig.KeyAimUp)) aimInput.y += 1f;
+            Vector2 aimInput = GamepadRouter.ReadP2KeyboardAimVector();
             if (aimInput.sqrMagnitude <= 0.0001f) return;
 
-            aimInput.Normalize();
             GamepadRouter.GetSecondPlayerAimArcDegrees(out float minAngle, out float maxAngle);
+            if (CoopAimRules.PointsAway(aimInput.x, aimInput.y, minAngle, maxAngle)) return;
             float targetAngle = CoopAimRules.TargetDegrees(aimInput.x, aimInput.y, minAngle, maxAngle);
             float currentAngle = CoopAimRules.TargetDegrees(_aimDir.x, _aimDir.y, minAngle, maxAngle);
             float turnSpeed = ModConfig.AimTurnSpeed != null ? ModConfig.AimTurnSpeed.Value : 1080f;
-            float nextRad = Mathf.MoveTowards(currentAngle, targetAngle, turnSpeed * Time.deltaTime) * Mathf.Deg2Rad;
+            float nextRad = CoopAimRules.TurnDegrees(currentAngle, targetAngle, turnSpeed * Time.deltaTime, CoopAimRules.IsFullCircle(minAngle, maxAngle)) * Mathf.Deg2Rad;
             _aimDir = new Vector2(Mathf.Cos(nextRad), Mathf.Sin(nextRad));
             GamepadRouter.SyncSecondAimFromExternal(_aimDir);
+        }
+
+        /// <summary>Points P2 at the middle of the character's own arc, which is down for The Shade.</summary>
+        private static void FaceOwnAimArc()
+        {
+            GamepadRouter.GetSecondPlayerAimArcDegrees(out float minAngle, out float maxAngle);
+            float rad = CoopAimRules.TargetDegrees(_aimDir.x, _aimDir.y, minAngle, maxAngle) * Mathf.Deg2Rad;
+            _aimDir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            GamepadRouter.SyncSecondAimFromExternal(_aimDir);
+        }
+
+        private static void UpdateFreeCursorAim()
+        {
+            if (!Application.isFocused) return;
+            if (_mouseAimActive)
+            {
+                Vector3 mouse = UnityEngine.Input.mousePosition;
+                PlayerTwoCursor.SetScreen(new Vector2(mouse.x, mouse.y));
+            }
+            else
+            {
+                PlayerTwoCursor.Move(GamepadRouter.GetSecondPlayerCursorInput());
+            }
+
+            BallMgr mgr = BallMgr.I;
+            if (mgr == null) return;
+            var scope = CoopContext.EnterPlayerTwo(_playerTwo, CoopContext.ScopeKind.Full);
+            try
+            {
+                Vector3 target = PlayerTwoCursor.WorldPos();
+                Vector2 aim = mgr.MousePosToAimDir(target, 0);
+                if (aim.sqrMagnitude > 0.0001f) _aimDir = aim.normalized;
+
+                CharBattleInst ch = CoopCharacterRuntime.SecondChar;
+                float reach = CamMgr.I != null ? CamMgr.I.GetViewportHeight() * 0.75f : 0f;
+                var controllers = _playerTwo.CharControllers;
+                if (ch == null || !ch.HasProp(CharProp.kLobBalls) || reach <= 0f || controllers == null) return;
+                for (int i = 0; i < controllers.Length; i++)
+                {
+                    if (controllers[i] == null) continue;
+                    Vector3 from = controllers[i].transform.position;
+                    controllers[i].SetLobPct(Vector2.Distance(new Vector2(from.x, from.y), new Vector2(target.x, target.y)) / reach);
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger?.LogDebug($"P2 cursor aim failed: {ex.Message}");
+            }
+            finally
+            {
+                CoopContext.Exit(scope);
+            }
         }
 
         private static void UpdateMouseAim()
@@ -434,8 +511,8 @@ namespace BALLxPITLocalCoop.PlayerTwo
             if (_playerTwo == null || !Application.isFocused) return;
             try
             {
-                Player mouseSource = CoopContext.OriginalPlayer ?? _playerTwo;
-                Vector3 mouseWorld = mouseSource.GetMouseWorldPos();
+                if (CamMgr.I == null) return;
+                Vector3 mouseWorld = CamMgr.I.GetMouseWorldPos();
                 BallMgr mgr = BallMgr.I;
                 if (mgr != null)
                 {
@@ -472,7 +549,8 @@ namespace BALLxPITLocalCoop.PlayerTwo
         private static void ApplyAim()
         {
             if (_playerTwo == null || _aimDir.sqrMagnitude <= 0.0001f) return;
-            var scope = CoopContext.EnterPlayerTwo(_playerTwo, CoopContext.ScopeKind.PositionOnly);
+            // Player.SetAimDir reads the current character's traits, so P2's own character must be in place.
+            var scope = CoopContext.EnterPlayerTwo(_playerTwo, CoopContext.ScopeKind.Full);
             try
             {
                 _playerTwo.SetAimDir(_aimDir);
@@ -525,18 +603,33 @@ namespace BALLxPITLocalCoop.PlayerTwo
                 return;
             }
 
+            if (!CoopTurnRules.MayShoot(1)) return;
+
             CharBattleInst p2Char = CoopCharacterRuntime.SecondChar;
-            bool alwaysShoots = p2Char != null && p2Char.HasProp(CharProp.kAlwaysShoot);
-            if (!alwaysShoots && !GamepadRouter.ReadSecondPlayerShoot())
+            bool autopilot = IsAutopilot;
+            if (CoopTurnRules.TurnBased)
             {
-                return;
+                // One press is one shot: the button has to be released before it can end another turn.
+                bool pressed = GamepadRouter.ReadSecondPlayerShootButton();
+                bool freshPress = pressed && _turnShotArmed;
+                _turnShotArmed = !pressed;
+                if (!autopilot && !freshPress) return;
+                if (GridMgr.I == null || GridMgr.I.GetTacticsState() != TurnBasedState.kAiming) return;
+            }
+            else
+            {
+                bool alwaysShoots = autopilot || (p2Char != null && p2Char.HasProp(CharProp.kAlwaysShoot));
+                if (!alwaysShoots && !GamepadRouter.ReadSecondPlayerShoot()) return;
             }
 
             BallMgr mgr = BallMgr.I;
             if (mgr == null) return;
 
             ApplyAim();
-            PlayerTwoPatches.StartPlayerTwoRunBalls(mgr, _playerTwo);
+            if (PlayerTwoPatches.StartPlayerTwoRunBalls(mgr, _playerTwo))
+            {
+                CoopTurnRules.NotifyShotStarted(1);
+            }
         }
     }
 }

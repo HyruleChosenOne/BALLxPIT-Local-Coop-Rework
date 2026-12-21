@@ -94,6 +94,8 @@ namespace BALLxPITLocalCoop.PlayerTwo
             PlayerTwoPatches.ResetRound();
             BallMgrVirtualizer.Reset();
             HeroInventoryIsolation.Reset();
+            PlayerStatusIsolation.Reset();
+            PlayerTwoCursor.ResetRound();
             FalconerIsolation.Reset();
 
             _playerTwo = null;
@@ -114,6 +116,8 @@ namespace BALLxPITLocalCoop.PlayerTwo
             PlayerTwoPatches.ResetRound();
             BallMgrVirtualizer.Reset();
             HeroInventoryIsolation.Reset();
+            PlayerStatusIsolation.Reset();
+            PlayerTwoCursor.ResetRound();
             FalconerIsolation.Reset();
             PreviewIsolation.RestorePlayerOneSingletons();
             PreviewIsolation.DestroyOwnedClones();
@@ -253,6 +257,7 @@ namespace BALLxPITLocalCoop.PlayerTwo
             {
                 BallMgrVirtualizer.SetActiveSlot(1);
                 HeroInventoryIsolation.SetActiveSlot(1);
+                PlayerStatusIsolation.SetActiveSlot(1);
                 PreviewIsolation.UsePlayerTwoSingletons();
                 FalconerIsolation.ApplyForSlot(1);
                 CoopCharacterRuntime.SyncCharacter();
@@ -263,6 +268,7 @@ namespace BALLxPITLocalCoop.PlayerTwo
                 PreviewIsolation.RestorePlayerOneSingletons();
                 BallMgrVirtualizer.SetActiveSlot(0);
                 HeroInventoryIsolation.SetActiveSlot(0);
+                PlayerStatusIsolation.SetActiveSlot(0);
                 FalconerIsolation.ApplyForSlot(0);
                 CoopCharacterRuntime.SyncCharacter();
                 CoopVitals.SyncBackingHealth();

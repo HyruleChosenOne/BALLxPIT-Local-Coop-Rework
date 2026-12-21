@@ -89,11 +89,11 @@ namespace BALLxPITLocalCoop.UI
             ReadyGate.Reset();
             NextMove[0] = NextMove[1] = 0f;
 
-            if (!AvailableTypes.Contains(CoopCharacterRuntime.FirstType) || !CoopDlcAndLevels.Unlocked(CoopCharacterRuntime.FirstType))
+            if (!AvailableTypes.Contains(CoopCharacterRuntime.FirstType) || !CoopDlcAndLevels.CanPick(CoopCharacterRuntime.FirstType))
             {
                 CoopCharacterRuntime.FirstType = FirstUnlockedType(CharType.kDefault);
             }
-            if (!AvailableTypes.Contains(CoopCharacterRuntime.SecondType) || !CoopDlcAndLevels.Unlocked(CoopCharacterRuntime.SecondType))
+            if (!AvailableTypes.Contains(CoopCharacterRuntime.SecondType) || !CoopDlcAndLevels.CanPick(CoopCharacterRuntime.SecondType))
             {
                 CoopCharacterRuntime.SecondType = FirstUnlockedType(CoopCharacterRuntime.FirstType);
             }
@@ -181,7 +181,7 @@ namespace BALLxPITLocalCoop.UI
         {
             for (int i = 0; i < AvailableTypes.Count; i++)
             {
-                if (CoopDlcAndLevels.Unlocked(AvailableTypes[i])) return AvailableTypes[i];
+                if (CoopDlcAndLevels.CanPick(AvailableTypes[i])) return AvailableTypes[i];
             }
             return AvailableTypes.Count > 0 ? AvailableTypes[0] : fallback;
         }
@@ -197,7 +197,7 @@ namespace BALLxPITLocalCoop.UI
             var pool = new List<CharType>(AvailableTypes.Count);
             for (int i = 0; i < AvailableTypes.Count; i++)
             {
-                if (CoopDlcAndLevels.Unlocked(AvailableTypes[i])) pool.Add(AvailableTypes[i]);
+                if (CoopDlcAndLevels.CanPick(AvailableTypes[i])) pool.Add(AvailableTypes[i]);
             }
             if (pool.Count == 0) return FirstUnlockedType(CharType.kDefault);
             if (avoid.HasValue && pool.Count > 1) pool.Remove(avoid.Value);
@@ -372,7 +372,7 @@ namespace BALLxPITLocalCoop.UI
                     else
                     {
                         CharType chosen = AvailableTypes[idx - 1];
-                        if (CoopDlcAndLevels.Unlocked(chosen))
+                        if (CoopDlcAndLevels.CanPick(chosen))
                         {
                             if (slot == 0) CoopCharacterRuntime.FirstType = chosen;
                             else CoopCharacterRuntime.SecondType = chosen;
@@ -869,7 +869,7 @@ namespace BALLxPITLocalCoop.UI
             {
                 CharType ct = AvailableTypes[i];
                 CharInfo info = GetCharInfo(ct);
-                bool isCharUnlocked = CoopDlcAndLevels.Unlocked(ct);
+                bool isCharUnlocked = CoopDlcAndLevels.CanPick(ct);
                 _cachedRosterSprites[i + 1] = info?.GetIconSprite();
                 _cachedRosterUnlocked[i + 1] = isCharUnlocked;
                 if (isCharUnlocked)
@@ -1017,7 +1017,7 @@ namespace BALLxPITLocalCoop.UI
 
             if (isDlc)
             {
-                descSb.Append("\n<color=#5CD6FF><b>").Append(CoopLocalization.Text("Expansion:", "Extension :")).Append("</b> Ballbylon Rise DLC</color>");
+                descSb.Append("\n<color=#5CD6FF><b>").Append(CoopLocalization.Text("Expansion:", "Extension :")).Append("</b> Risen Ballbylon DLC</color>");
             }
             descSb.Append("\n<color=#F4C86A>").Append(CoopLocalization.Text("Stage Speed:", "Palier vitesse :")).Append("</color> <b>")
                   .Append(CoopDlcAndLevels.SpeedTierName(speedTier)).Append($"</b> ({durationMin:D2}:{durationRem:D2}")
@@ -1099,7 +1099,7 @@ namespace BALLxPITLocalCoop.UI
 
             string mouseAimVal = GamepadRouter.SharedMouseAimEnabled
                 ? (GamepadRouter.IsSharedKeyboardMode ? CoopLocalization.Text("ON (Both Mouse)", "OUI (Souris J1+J2)") : CoopLocalization.Text("ON (When KB+Arrows)", "OUI (Si Clavier+Flèches)"))
-                : CoopLocalization.Text("OFF (P2 J/I/L)", "NON (J2 J/I/L)");
+                : CoopLocalization.Text("OFF (P2 J/I/L/K)", "NON (J2 J/I/L/K)");
             string autoPickVal = CoopBalance.AutoPickMaxed
                 ? CoopLocalization.Text("ON (Coin/Heal)", "OUI (Or/Soin)")
                 : CoopLocalization.Text("OFF (Prompt)", "NON (Choix)");
@@ -1219,7 +1219,7 @@ namespace BALLxPITLocalCoop.UI
                 if (IsValidCharNameCandidate(raw, info.Slug) && !raw.Contains("_desc", StringComparison.OrdinalIgnoreCase))
                 {
                     string clean = raw.Replace("\r", " ").Replace("\n", " ").Trim();
-                    return clean.Length > 135 ? clean.Substring(0, 132).TrimEnd() + "..." : clean;
+                    return clean.Length > 200 ? clean.Substring(0, 197).TrimEnd() + "..." : clean;
                 }
             }
             return string.Empty;
@@ -1235,7 +1235,7 @@ namespace BALLxPITLocalCoop.UI
             int unlockedCount = 0;
             for (int i = 0; i < AvailableTypes.Count; i++)
             {
-                if (CoopDlcAndLevels.Unlocked(AvailableTypes[i])) unlockedCount++;
+                if (CoopDlcAndLevels.CanPick(AvailableTypes[i])) unlockedCount++;
             }
             return $"<color=#F4C86A><b>{CoopLocalization.Text("Starter Ball: Surprise!", "Balle de départ : Surprise !")}</b></color>  |  " +
                    $"<color=#5CD6FF>{CoopLocalization.Text($"Pool: {unlockedCount} Unlocked", $"Pool : {unlockedCount} débloqués")}</color>\n" +
@@ -1267,7 +1267,7 @@ namespace BALLxPITLocalCoop.UI
             string synergy = BuildDuoSynergyLine(info, slot);
 
             var sb = new StringBuilder();
-            if (!CoopDlcAndLevels.Unlocked(info.Type))
+            if (!CoopDlcAndLevels.CanPick(info.Type))
             {
                 sb.Append($"<color=#F2706B><b>{CoopLocalization.Text("Locked - ", "Verrouillé - ")}{CoopDlcAndLevels.CharacterRequirement(info.Type)}</b></color>");
             }
@@ -1286,7 +1286,7 @@ namespace BALLxPITLocalCoop.UI
             return sb.ToString();
         }
 
-        private static string BuildLevelExpLine(CharInfo info)
+        internal static string BuildLevelExpLine(CharInfo info)
         {
             if (info == null || !CoopDlcAndLevels.Unlocked(info.Type)) return string.Empty;
             try
@@ -1300,7 +1300,8 @@ namespace BALLxPITLocalCoop.UI
                     return $"<color=#F4C86A><b>Lv.{lvl}</b></color> <color=#78E69C>(MAX)</color>";
                 }
                 int curXp = Math.Max(0, meta.CurXP);
-                int pct = Mathf.Clamp(Mathf.RoundToInt(meta.GetXPPct() * 100f), 0, 100);
+                // CharMetaInst.GetXPPct divides whole numbers, so it reads 0 until the next level.
+                int pct = Mathf.Clamp(Mathf.RoundToInt(curXp * 100f / tgtXp), 0, 100);
                 return $"<color=#F4C86A><b>Lv.{lvl}</b></color>  <color=#B8A69B>EXP {curXp}/{tgtXp} ({pct}%)</color>";
             }
             catch { return string.Empty; }
@@ -1345,6 +1346,24 @@ namespace BALLxPITLocalCoop.UI
                     tags.Add(CoopLocalization.Text("! 2x PASSIVES", "! 2x PASSIFS"));
                 if (info.HasProp(CharProp.kMultiHero) || info.HasProp(CharProp.kMirror))
                     tags.Add(CoopLocalization.Text("! DUAL BODY / MIRROR", "! DOUBLE CORPS"));
+                if (info.HasProp(CharProp.kShotgun))
+                    tags.Add(CoopLocalization.Text("! SHOTGUN VOLLEY", "! TIR EN GERBE"));
+                if (info.HasProp(CharProp.kLobBalls))
+                    tags.Add(CoopLocalization.Text("! LOBS BALLS", "! TIR EN CLOCHE"));
+                if (info.HasProp(CharProp.kBoomerang))
+                    tags.Add(CoopLocalization.Text("! BOOMERANG BALLS", "! BALLES BOOMERANG"));
+                if (info.HasProp(CharProp.kGravity))
+                    tags.Add(CoopLocalization.Text("! GRAVITY BALLS", "! GRAVITÉ"));
+                if (info.HasProp(CharProp.k45Bounce))
+                    tags.Add(CoopLocalization.Text("! 45-DEGREE BOUNCES", "! REBONDS À 45 DEGRÉS"));
+                if (info.HasProp(CharProp.kPierceUntilWall))
+                    tags.Add(CoopLocalization.Text("! PIERCES UNTIL WALL", "! PERCE JUSQU'AU MUR"));
+                if (info.HasProp(CharProp.kNoEnemyBounce))
+                    tags.Add(CoopLocalization.Text("! NO ENEMY BOUNCE", "! SANS REBOND ENNEMI"));
+                if (info.HasProp(CharProp.kWallWrap) || info.HasProp(CharProp.kScreenWrap))
+                    tags.Add(CoopLocalization.Text("! WALL WRAP", "! TRAVERSE LES BORDS"));
+                if (info.HasProp(CharProp.kDoubleBalls))
+                    tags.Add(CoopLocalization.Text("! 2x BALLS", "! 2x BALLES"));
             }
             catch { }
             return tags.Count > 0 ? string.Join("  -  ", tags) : string.Empty;

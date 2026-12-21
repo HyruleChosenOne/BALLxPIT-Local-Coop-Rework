@@ -611,7 +611,7 @@ namespace BALLxPITLocalCoop.Gameplay
             {
                 return false;
             }
-            if (CoopMode.Enabled && BattleSaveData.I != null && BattleSaveData.I.CompletedLevel)
+            if (CoopMode.Enabled && BattleSaveData.I != null && BattleSaveData.I.IsGameplayOver())
             {
                 return __0 != GameState.kLevelUp
                     && __0 != GameState.kPickTreasure

@@ -41,6 +41,13 @@ namespace BALLxPITLocalCoop.UI
         private static TextMeshProUGUI _title;
         private static TextMeshProUGUI _footer;
         private static string _currentTitle = "";
+        private static CanvasGroup _group;
+        private static float _openedAt = -1f;
+        private const float OpenSeconds = 0.14f;
+        private static readonly bool[] CardWasReady = new bool[2];
+        private static readonly int[] GridLastSelected = { -1, -1 };
+        private static Image _topBanner;
+        private static Image _footerPanel;
 
         internal static readonly RectTransform[] Cards = new RectTransform[2];
         private static readonly Image[] CardRims = new Image[2];
@@ -115,6 +122,7 @@ namespace BALLxPITLocalCoop.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 1f;
             _root.AddComponent(Il2CppType.Of<GraphicRaycaster>());
+            _group = _root.AddComponent(Il2CppType.Of<CanvasGroup>()).Cast<CanvasGroup>();
             UnityEngine.Object.DontDestroyOnLoad(_root);
 
             _backdropImage = Box("Backdrop", parent, Vector2.zero, Vector2.one, OverlayTheme.ColBackdrop);
@@ -129,7 +137,7 @@ namespace BALLxPITLocalCoop.UI
             _cosmicStarImage.gameObject.SetActive(false);
 
             // Top ornate bronze-framed header bar (non-overlapping Title 0.09..0.452 and action3 0.460..0.598!).
-            CreateFramedBox("TopBanner", parent, new Vector2(0.035f, 0.875f), new Vector2(0.965f, 0.972f),
+            _topBanner = CreateFramedBox("TopBanner", parent, new Vector2(0.035f, 0.875f), new Vector2(0.965f, 0.972f),
                 OverlayTheme.ColBronzeOuter, OverlayTheme.ColBronzeDark, OverlayTheme.ColPanelFill, borderNorm: 0.0028f, withCornerStuds: true);
 
             _title = Text("Heading", parent, new Vector2(0.090f, 0.880f), new Vector2(0.452f, 0.968f), 34, OverlayTheme.ColTextParchment, headerFont);
@@ -146,7 +154,7 @@ namespace BALLxPITLocalCoop.UI
             CreateActionButton("action2", parent, new Vector2(0.750f, 0.889f), new Vector2(0.957f, 0.958f), "", 19, OverlayTheme.ColBronzeOuter, OverlayTheme.ColCellFill);
 
             // Bottom ornate footer bar
-            CreateFramedBox("Footer", parent, new Vector2(0.035f, 0.020f), new Vector2(0.965f, 0.098f),
+            _footerPanel = CreateFramedBox("Footer", parent, new Vector2(0.035f, 0.020f), new Vector2(0.965f, 0.098f),
                 OverlayTheme.ColBronzeOuter, OverlayTheme.ColBronzeDark, OverlayTheme.ColPanelFill, borderNorm: 0.0028f, withCornerStuds: false);
             _footer = Text("FooterText", parent, new Vector2(0.05f, 0.025f), new Vector2(0.95f, 0.093f), 22, OverlayTheme.ColTextParchment, bodyFont);
             _footer.enableAutoSizing = true;
@@ -299,8 +307,76 @@ namespace BALLxPITLocalCoop.UI
                 CreateActionButton("pause_" + p, parent, new Vector2(pMin, 0.114f), new Vector2(pMax, 0.192f), "", 21, OverlayTheme.ColBronzeOuter, OverlayTheme.ColCellFill);
             }
 
+            OverlaySkin.Refresh();
+            ApplyNativeSkin();
             HideAllActionButtons();
             _root.SetActive(false);
+        }
+
+        /// <summary>Swaps the drawn panels for the game's own art wherever the sprites are loaded. Safe to repeat.</summary>
+        private static void ApplyNativeSkin()
+        {
+            string[] framed = { "_InnerRim", "_Fill", "_Filigree" };
+            string[] studs = { "CornerTL", "CornerTR", "CornerBL", "CornerBR" };
+            foreach (Image bar in new[] { _topBanner, _footerPanel })
+            {
+                if (bar == null) continue;
+                string n = bar.name;
+                if (OverlaySkin.ApplyPanel(bar, OverlaySkin.InnerPanel, 2f, n + framed[0], n + framed[1], n + framed[2]))
+                {
+                    OverlaySkin.HideChildren(bar.transform, studs);
+                }
+            }
+
+            if (OverlaySkin.Apply(_backdropImage, OverlaySkin.Backdrop, 3f, Image.Type.Tiled)) SetCosmicMode(false);
+
+            for (int i = 0; i < 2; i++)
+            {
+                if (Cards[i] == null) continue;
+                if (OverlaySkin.ApplyPanel(CardRims[i], OverlaySkin.Panel, 2.5f, "CardDarkInner", "CardFill", "NativeFiligree", "HeaderStripe"))
+                {
+                    OverlaySkin.HideChildren(CardRims[i].transform, studs);
+                    // Keep the header band inside the panel's ornate corners.
+                    if (HeaderBanners[i] != null)
+                    {
+                        HeaderBanners[i].rectTransform.anchorMin = new Vector2(0.064f, 0.900f);
+                        HeaderBanners[i].rectTransform.anchorMax = new Vector2(0.936f, 0.972f);
+                    }
+                    if (HeaderPlayerAccents[i] != null)
+                    {
+                        HeaderPlayerAccents[i].rectTransform.anchorMin = new Vector2(0.064f, 0.900f);
+                        HeaderPlayerAccents[i].rectTransform.anchorMax = new Vector2(0.936f, 0.904f);
+                    }
+                    if (PlayerLabels[i] != null) PlayerLabels[i].rectTransform.anchorMin = new Vector2(0.078f, 0.904f);
+                    if (Status[i] != null) Status[i].rectTransform.anchorMax = new Vector2(0.922f, 0.972f);
+                }
+                OverlaySkin.ApplyPanel(PortraitFrames[i], OverlaySkin.InnerPanel, 2f, "PortraitInnerRim", "PortraitInnerWell");
+                OverlaySkin.ApplyPanel(EquipmentBoxes[i], OverlaySkin.InnerPanel, 2f, "EquipmentWell");
+                OverlaySkin.ApplyPanel(DescriptionBoxes[i], OverlaySkin.InnerPanel, 2f, "DescWell", "DescFiligree");
+                OverlaySkin.ApplyPanel(OptionScrollTracks[i], OverlaySkin.ScrollTrack, 1.5f, "OptionsScrollTrackRim");
+                OverlaySkin.ApplyPanel(OptionScrollThumbs[i], OverlaySkin.ScrollThumb, 1.5f);
+            }
+        }
+
+        private static void SetCardRim(int slot, Color color)
+        {
+            if (slot >= 0 && slot < 2) SetBoxRim(CardRims[slot], color);
+        }
+
+        private static void SetBoxRim(Image frame, Color color)
+        {
+            if (frame == null) return;
+            bool skinned = frame.sprite != null;
+            bool neutral = color == OverlayTheme.ColBronzeOuter || color == OverlayTheme.ColBronzeBright;
+            frame.color = !skinned ? color : (neutral ? Color.white : OverlaySkin.Tint(color, 0.55f));
+        }
+
+        /// <summary>Short fade as a screen opens. Runs on unscaled time because the run is paused behind it.</summary>
+        internal static void AnimateFrame()
+        {
+            if (_group == null) return;
+            float t = Mathf.Clamp01((Time.unscaledTime - _openedAt) / OpenSeconds);
+            _group.alpha = 1f - (1f - t) * (1f - t);
         }
 
         public static void Shutdown()
@@ -311,6 +387,9 @@ namespace BALLxPITLocalCoop.UI
                 _root = null;
             }
             _backdropImage = null;
+            _group = null;
+            _topBanner = null;
+            _footerPanel = null;
             _cosmicStarImage = null;
             _title = null;
             _footer = null;
@@ -355,6 +434,7 @@ namespace BALLxPITLocalCoop.UI
 
             ActionButtons.Clear();
             OverlayInput.ResetFrameState();
+            OverlaySkin.Shutdown();
             OverlayTheme.Shutdown();
         }
 
@@ -390,7 +470,9 @@ namespace BALLxPITLocalCoop.UI
         {
             if (_backdropImage != null)
             {
-                _backdropImage.color = enabled ? OverlayTheme.ColCosmicVoid : OverlayTheme.ColBackdrop;
+                _backdropImage.color = _backdropImage.sprite != null
+                    ? (enabled ? new Color(0.50f, 0.42f, 0.78f, 0.985f) : new Color(0.78f, 0.74f, 0.76f, 0.97f))
+                    : (enabled ? OverlayTheme.ColCosmicVoid : OverlayTheme.ColBackdrop);
             }
             if (_cosmicStarImage != null)
             {
@@ -414,8 +496,13 @@ namespace BALLxPITLocalCoop.UI
             }
             if (_currentTitle != title)
             {
+                if (OverlaySkin.Refresh()) ApplyNativeSkin();
                 ResetLayout();
                 _currentTitle = title;
+                CardWasReady[0] = CardWasReady[1] = false;
+                GridLastSelected[0] = GridLastSelected[1] = -1;
+                _openedAt = Time.unscaledTime;
+                AnimateFrame();
             }
             _root.SetActive(true);
             _title.text = OverlayTheme.Sanitize(title);
@@ -657,18 +744,23 @@ namespace BALLxPITLocalCoop.UI
         public static void Card(int slot, string name, bool ready, Sprite icon)
         {
             if (_root == null || slot < 0 || slot >= 2) return;
+            if (ready != CardWasReady[slot])
+            {
+                CardWasReady[slot] = ready;
+                OverlaySkin.PlayPress();
+            }
             Names[slot].enabled = !string.IsNullOrEmpty(name);
             Names[slot].text = OverlayTheme.Sanitize(name);
             Status[slot].text = OverlayTheme.Sanitize(ready ? CoopLocalization.Text("* READY", "* PRÊT") : CoopLocalization.Text("SELECTING", "SÉLECTION"));
             Status[slot].color = ready ? OverlayTheme.ColReadyGreen : OverlayTheme.ColGoldHighlight;
-            CardRims[slot].color = ready ? OverlayTheme.ColReadyGreen : OverlayTheme.ColBronzeOuter;
+            SetCardRim(slot, ready ? OverlayTheme.ColReadyGreen : OverlayTheme.ColBronzeOuter);
             Icons[slot].sprite = icon;
             Icons[slot].color = Color.white;
             Icons[slot].enabled = icon != null;
             if (PortraitFrames[slot] != null) PortraitFrames[slot].gameObject.SetActive(icon != null);
         }
 
-        public static void Details(int slot, string text, bool ready)
+        public static void Details(int slot, string text, bool ready, float top = 0.86f)
         {
             Card(slot, text, ready, null);
             if (_root == null || slot < 0 || slot >= 2) return;
@@ -677,7 +769,7 @@ namespace BALLxPITLocalCoop.UI
             Names[slot].fontSizeMax = 27f;
             Names[slot].alignment = TextAlignmentOptions.Center;
             Names[slot].rectTransform.anchorMin = new Vector2(0.06f, 0.18f);
-            Names[slot].rectTransform.anchorMax = new Vector2(0.94f, 0.86f);
+            Names[slot].rectTransform.anchorMax = new Vector2(0.94f, top);
         }
 
         public static void SinglePrompt(
@@ -717,7 +809,7 @@ namespace BALLxPITLocalCoop.UI
 
             Card(0, "", ready: false, icon: null);
             SetStatusBadge(0, statusText, statusColor);
-            CardRims[0].color = statusColor;
+            SetCardRim(0, statusColor);
             string combinedSummary = !string.IsNullOrEmpty(heading) && !string.IsNullOrEmpty(cardHeading)
                 ? $"<b>{heading}</b>\n{summaryText}"
                 : summaryText;
@@ -751,7 +843,7 @@ namespace BALLxPITLocalCoop.UI
 
             int safeIdx = Mathf.Clamp(selectedIdx, 0, swatchSprites.Length - 1);
             Color targetAccent = PlayerPalette.ColorAt(safeIdx);
-            CardRims[1].color = targetAccent;
+            SetCardRim(1, targetAccent);
             SetPlayerHeader(1, heading);
             if (PlayerLabels[1] != null) PlayerLabels[1].color = targetAccent;
             if (HeaderPlayerAccents[1] != null) HeaderPlayerAccents[1].color = targetAccent;
@@ -767,7 +859,7 @@ namespace BALLxPITLocalCoop.UI
                 ControlHints[1].gameObject.SetActive(true);
                 ControlHints[1].text = OverlayTheme.Sanitize(CoopLocalization.Text(
                     "Click / [A]: Apply   -   [B] / Esc: Close",
-                    "Clic / [A] : Appliquer   -   [B] / Echap : Fermer"));
+                    "Clic / [A] : Appliquer   -   [B] / Échap : Fermer"));
             }
 
             bool[] allUnlocked = new bool[swatchSprites.Length];
@@ -797,7 +889,7 @@ namespace BALLxPITLocalCoop.UI
             Cards[1].offsetMin = Cards[1].offsetMax = Vector2.zero;
 
             Color accent = new Color(0.36f, 0.84f, 1f, 1f);
-            CardRims[1].color = accent;
+            SetCardRim(1, accent);
             SetPlayerHeader(1, heading);
             if (PlayerLabels[1] != null) PlayerLabels[1].color = accent;
             if (HeaderPlayerAccents[1] != null) HeaderPlayerAccents[1].color = accent;
@@ -815,7 +907,7 @@ namespace BALLxPITLocalCoop.UI
                 ControlHints[1].gameObject.SetActive(true);
                 ControlHints[1].text = OverlayTheme.Sanitize(CoopLocalization.Text(
                     "Click / [A]: Select   -   [B] / Esc: Close",
-                    "Clic / [A] : Choisir   -   [B] / Echap : Fermer"));
+                    "Clic / [A] : Choisir   -   [B] / Échap : Fermer"));
             }
 
             SetCardConfirmButton(1, cancelLabel, active: false, enabled: true);
@@ -847,27 +939,27 @@ namespace BALLxPITLocalCoop.UI
             {
                 Status[0].text = OverlayTheme.Sanitize(CoopLocalization.Text("LOCKED", "VERROUILLÉ"));
                 Status[0].color = new Color(0.96f, 0.42f, 0.36f);
-                CardRims[0].color = new Color(0.65f, 0.25f, 0.22f, 0.95f);
+                SetCardRim(0, new Color(0.65f, 0.25f, 0.22f, 0.95f));
             }
             else if (isDlc)
             {
                 Status[0].text = OverlayTheme.Sanitize(cleared
                     ? CoopLocalization.Text("DLC | CLEARED *", "DLC | TERMINÉ *")
-                    : "DLC | BALLBYLON RISE");
+                    : "DLC | RISEN BALLBYLON");
                 Status[0].color = new Color(0.45f, 0.88f, 1f);
-                CardRims[0].color = OverlayTheme.ColBronzeBright;
+                SetCardRim(0, OverlayTheme.ColBronzeBright);
             }
             else if (cleared)
             {
                 Status[0].text = OverlayTheme.Sanitize(CoopLocalization.Text("CLEARED *", "TERMINÉ *"));
                 Status[0].color = OverlayTheme.ColGoldHighlight;
-                CardRims[0].color = OverlayTheme.ColBronzeBright;
+                SetCardRim(0, OverlayTheme.ColBronzeBright);
             }
             else
             {
                 Status[0].text = OverlayTheme.Sanitize(CoopLocalization.Text("UNLOCKED", "DÉBLOQUÉ"));
                 Status[0].color = OverlayTheme.ColReadyGreen;
-                CardRims[0].color = OverlayTheme.ColBronzeOuter;
+                SetCardRim(0, OverlayTheme.ColBronzeOuter);
             }
 
             CharacterGrid(0, sprites, unlockedArr, selected, level: true, profile: description, tileBadges: tileBadges);
@@ -909,6 +1001,11 @@ namespace BALLxPITLocalCoop.UI
             if (EquipmentBoxes[slot] != null) EquipmentBoxes[slot].gameObject.SetActive(false);
 
             int safeSelected = Mathf.Clamp(selected, 0, sprites.Length - 1);
+            if (GridLastSelected[slot] != safeSelected)
+            {
+                if (GridLastSelected[slot] >= 0) OverlaySkin.PlayNav();
+                GridLastSelected[slot] = safeSelected;
+            }
             Icons[slot].color = unlocked[safeSelected] ? Color.white : new Color(0.32f, 0.28f, 0.34f, 0.9f);
             ConfigureGridCardHeader(slot, level, profile);
 
@@ -972,6 +1069,18 @@ namespace BALLxPITLocalCoop.UI
                 GridFills[slot][j].color = isSelected
                     ? new Color(0.24f, 0.15f, 0.19f, 0.98f)
                     : (isHovered ? OverlayTheme.ColHoverGlow : (unlocked[j] ? OverlayTheme.ColCellFill : OverlayTheme.ColPanelWell));
+                if (OverlaySkin.Has(OverlaySkin.Cell))
+                {
+                    string cellArt = !unlocked[j]
+                        ? OverlaySkin.CellDisabled
+                        : (isSelected || isHovered ? OverlaySkin.CellHighlighted : OverlaySkin.Cell);
+                    if (!OverlaySkin.Apply(GridBacks[slot][j], cellArt, 2f)) OverlaySkin.Apply(GridBacks[slot][j], OverlaySkin.Cell, 2f);
+                    GridBacks[slot][j].color = isSelected ? OverlaySkin.Tint(selectedRim, 0.75f) : Color.white;
+                    GridFills[slot][j].enabled = false;
+                    float cellScale = isSelected ? 1.08f : 1f;
+                    rt.localScale = new Vector3(cellScale, cellScale, 1f);
+                    if (isSelected) rt.SetAsLastSibling();
+                }
                 GridIcons[slot][j].sprite = sprites[j];
                 GridIcons[slot][j].color = unlocked[j] ? Color.white : new Color(0.32f, 0.29f, 0.34f, 0.85f);
 
@@ -1077,7 +1186,8 @@ namespace BALLxPITLocalCoop.UI
             bool[] enabledFlags = null,
             bool cosmicMode = false,
             string plaqueText = null,
-            string controlHintOverride = null)
+            string controlHintOverride = null,
+            bool lowDescription = false)
         {
             if (_root == null || names == null || names.Length == 0) return;
 
@@ -1108,15 +1218,15 @@ namespace BALLxPITLocalCoop.UI
             string activeDesc = hasPlaque ? plaqueText : description;
             if (DescriptionBoxes[slot] != null)
             {
-                DescriptionBoxes[slot].rectTransform.anchorMin = hasPlaque ? new Vector2(0.04f, 0.595f) : new Vector2(0.04f, 0.175f);
-                DescriptionBoxes[slot].rectTransform.anchorMax = hasPlaque ? new Vector2(0.96f, 0.878f) : new Vector2(0.96f, 0.355f);
-                DescriptionBoxes[slot].color = hasPlaque ? OverlayTheme.ColBronzeBright : OverlayTheme.ColBronzeOuter;
+                DescriptionBoxes[slot].rectTransform.anchorMin = hasPlaque ? new Vector2(0.04f, 0.595f) : new Vector2(0.04f, lowDescription ? 0.050f : 0.175f);
+                DescriptionBoxes[slot].rectTransform.anchorMax = hasPlaque ? new Vector2(0.96f, 0.878f) : new Vector2(0.96f, lowDescription ? 0.235f : 0.355f);
+                SetBoxRim(DescriptionBoxes[slot], hasPlaque ? OverlayTheme.ColBronzeBright : OverlayTheme.ColBronzeOuter);
                 DescriptionBoxes[slot].gameObject.SetActive(hasDesc);
             }
             if (Descriptions[slot] != null)
             {
-                Descriptions[slot].rectTransform.anchorMin = hasPlaque ? new Vector2(0.058f, 0.606f) : new Vector2(0.055f, 0.183f);
-                Descriptions[slot].rectTransform.anchorMax = hasPlaque ? new Vector2(0.942f, 0.866f) : new Vector2(0.945f, 0.347f);
+                Descriptions[slot].rectTransform.anchorMin = hasPlaque ? new Vector2(0.058f, 0.606f) : new Vector2(0.055f, lowDescription ? 0.060f : 0.183f);
+                Descriptions[slot].rectTransform.anchorMax = hasPlaque ? new Vector2(0.942f, 0.866f) : new Vector2(0.945f, lowDescription ? 0.226f : 0.347f);
                 Descriptions[slot].alignment = TextAlignmentOptions.Center;
                 Descriptions[slot].fontSizeMin = hasPlaque ? 17f : 13f;
                 Descriptions[slot].fontSizeMax = hasPlaque ? 26f : 23f;
@@ -1137,7 +1247,7 @@ namespace BALLxPITLocalCoop.UI
             float vpTop = hasPlaque ? 0.578f : (hasEquip ? 0.728f : 0.868f);
             float vpBot = hasPlaque
                 ? (bottomReserved ? 0.175f : 0.055f)
-                : (hasDesc ? 0.372f : (bottomReserved ? 0.175f : 0.055f));
+                : (hasDesc ? (lowDescription ? 0.252f : 0.372f) : (bottomReserved ? 0.175f : 0.055f));
 
             float cardFracH = Cards[slot] != null ? Mathf.Max(0.35f, Cards[slot].anchorMax.y - Cards[slot].anchorMin.y) : 0.74f;
             float vpHeight = Mathf.Max(120f, (vpTop - vpBot) * cardFracH * 1080f);
@@ -1150,6 +1260,7 @@ namespace BALLxPITLocalCoop.UI
 
             if (safeSelected != OptionLastSelected[slot] || names.Length != OptionLastCount[slot])
             {
+                if (OptionLastSelected[slot] >= 0 && names.Length == OptionLastCount[slot]) OverlaySkin.PlayNav();
                 float rowTop = safeSelected * OptionRowStep;
                 float rowBot = rowTop + OptionRowHeight;
                 if (rowTop < OptionScrollY[slot]) OptionScrollY[slot] = rowTop;
@@ -1213,6 +1324,20 @@ namespace BALLxPITLocalCoop.UI
                     ? OverlayTheme.ColPanelWell
                     : (isSel ? selFill : (isHovered ? OverlayTheme.ColHoverGlow : OverlayTheme.ColCellFill));
 
+                if (OverlaySkin.Has(OverlaySkin.Row))
+                {
+                    bool lit = rowEnabled && (isSel || isHovered);
+                    if (!lit || !OverlaySkin.Apply(row.Back, OverlaySkin.RowHover, 2f)) OverlaySkin.Apply(row.Back, OverlaySkin.Row, 2f);
+                    row.Back.color = !rowEnabled
+                        ? new Color(0.55f, 0.52f, 0.54f, 0.9f)
+                        : (isSel ? OverlaySkin.Tint(OverlayTheme.PlayerAccent(slot), 0.12f) : Color.white);
+                    if (row.Fill.enabled)
+                    {
+                        row.Fill.enabled = false;
+                        OverlaySkin.HideChildren(row.Back.transform, "OptFiligree");
+                    }
+                }
+
                 Sprite sp = icons != null && i < icons.Length ? icons[i] : null;
                 bool hasIcon = sp != null;
                 row.IconRim.gameObject.SetActive(hasIcon);
@@ -1244,7 +1369,9 @@ namespace BALLxPITLocalCoop.UI
                 row.Name.text = (isSel ? "> " : "") + OverlayTheme.Sanitize(names[i]);
                 row.Name.color = !rowEnabled
                     ? new Color(0.55f, 0.48f, 0.50f, 0.88f)
-                    : (isSel ? OverlayTheme.ColTextParchment : new Color(0.86f, 0.82f, 0.80f));
+                    : (isSel
+                        ? (OverlaySkin.Has(OverlaySkin.Row) ? Color.Lerp(OverlayTheme.PlayerAccent(slot), Color.white, 0.35f) : OverlayTheme.ColTextParchment)
+                        : new Color(0.86f, 0.82f, 0.80f));
             }
 
             for (int i = names.Length; i < OptionRows[slot].Count; i++)
@@ -1397,7 +1524,7 @@ namespace BALLxPITLocalCoop.UI
                 Names[i].fontSize = 32f;
                 if (DescriptionBoxes[i] != null)
                 {
-                    DescriptionBoxes[i].color = OverlayTheme.ColBronzeOuter;
+                    SetBoxRim(DescriptionBoxes[i], OverlayTheme.ColBronzeOuter);
                     DescriptionBoxes[i].gameObject.SetActive(false);
                 }
                 if (Descriptions[i] != null)
@@ -1453,7 +1580,7 @@ namespace BALLxPITLocalCoop.UI
             OverlayInput.ApplyActionButtonVisual(btn, OverlayInput.ContainsScreenPoint(btn.Rect, UnityEngine.Input.mousePosition) && enabled);
         }
 
-        private static void CreateFramedBox(string name, Transform parent, Vector2 min, Vector2 max, Color rimColor, Color innerRimColor, Color fillColor, float borderNorm, bool withCornerStuds)
+        private static Image CreateFramedBox(string name, Transform parent, Vector2 min, Vector2 max, Color rimColor, Color innerRimColor, Color fillColor, float borderNorm, bool withCornerStuds)
         {
             RectTransform rt = Rect(name, parent, min, max);
             Image rim = rt.gameObject.AddComponent(Il2CppType.Of<Image>()).Cast<Image>();
@@ -1469,6 +1596,7 @@ namespace BALLxPITLocalCoop.UI
                 filigree.fillCenter = false;
             }
             if (withCornerStuds) AddCornerStuds(rt, OverlayTheme.ColBronzeBright, 0.009f, 0.08f);
+            return rim;
         }
 
         private static void AddCornerStuds(Transform parent, Color color, float w, float h)

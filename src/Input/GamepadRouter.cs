@@ -159,7 +159,7 @@ namespace BALLxPITLocalCoop.Input
             int safe = ((index % InputPresetOrder.Length) + InputPresetOrder.Length) % InputPresetOrder.Length;
             return InputPresetOrder[safe] switch
             {
-                InputPairingMode.TwoPlayersKeyboardP2Mouse => CoopLocalization.Text("1. KB+M (P1 WASD + P2 Arrows)", "1. Clavier+S (J1 WASD + J2 Fleches)"),
+                InputPairingMode.TwoPlayersKeyboardP2Mouse => CoopLocalization.Text("1. KB+M (P1 WASD + P2 Arrows)", "1. Clavier+S (J1 WASD + J2 Flèches)"),
                 InputPairingMode.P1KeyboardP2Gamepad => CoopLocalization.Text("2. P1 KB+M + P2 Gamepad", "2. J1 Clavier+S + J2 Manette"),
                 InputPairingMode.DualGamepad => CoopLocalization.Text("3. Gamepad (P1 + P2)", "3. Manette (J1 + J2)"),
                 _ => "2. P1 KB+M + P2 Gamepad"
@@ -173,10 +173,10 @@ namespace BALLxPITLocalCoop.Input
             {
                 InputPairingMode.TwoPlayersKeyboardP2Mouse => CoopLocalization.Text(
                     "P1 Keyboard + P2 Arrows. Both crosshairs follow the Mouse (toggleable).",
-                    "J1 Clavier + J2 Fleches. Les 2 viseurs suivent la Souris (activable)."),
+                    "J1 Clavier + J2 Flèches. Les 2 viseurs suivent la Souris (activable)."),
                 InputPairingMode.P1KeyboardP2Gamepad => CoopLocalization.Text(
                     "Default: P1 Keyboard + Mouse (vanilla). P2 Gamepad (LB/RB: Speed, X: Auto-Shoot).",
-                    "Par defaut : J1 Clavier + Souris (vanilla). J2 Manette (LB/RB : Vitesse, X : Tir Auto)."),
+                    "Par défaut : J1 Clavier + Souris (vanilla). J2 Manette (LB/RB : Vitesse, X : Tir Auto)."),
                 InputPairingMode.DualGamepad => CoopLocalization.Text(
                     "Gamepad for both players: P1 uses Gamepad 1, P2 uses Gamepad 2.",
                     "Manette pour les 2 joueurs : J1 Manette 1, J2 Manette 2."),
@@ -195,7 +195,7 @@ namespace BALLxPITLocalCoop.Input
             }
             if (P2MouseMode)
             {
-                return CoopLocalization.Text("ARROWS + MOUSE", "FLECHES + SOURIS");
+                return CoopLocalization.Text("ARROWS + MOUSE", "FLÈCHES + SOURIS");
             }
             if (GetPad(1) != null)
             {
@@ -203,7 +203,7 @@ namespace BALLxPITLocalCoop.Input
                     ? CoopLocalization.Text("GAMEPAD 1", "MANETTE 1")
                     : CoopLocalization.Text("GAMEPAD 2", "MANETTE 2");
             }
-            return CoopLocalization.Text("ARROWS (J/I/L Aim)", "FLECHES (Visee J/I/L)");
+            return CoopLocalization.Text("ARROWS (J/I/L/K Aim)", "FLÈCHES (Visée J/I/L/K)");
         }
 
         public static string PairingModeSummary() => $"P1 {SlotInputLabel(0)}  -  P2 {SlotInputLabel(1)}";
@@ -237,7 +237,7 @@ namespace BALLxPITLocalCoop.Input
                 prefix: typeof(GamepadRouter).GetMethod(nameof(AllowActiveController), BindingFlags.Static | BindingFlags.NonPublic),
                 label: "InputMgr.OnLastActiveControllerChanged");
 
-            HarmonyHelper.TryPatch(harmony, AccessTools.Method(typeof(Player), "UpdateAim", Type.EmptyTypes),
+            HarmonyHelper.TryPatch(harmony, AccessTools.Method(typeof(Player), "UpdateAim"),
                 postfix: typeof(GamepadRouter).GetMethod(nameof(AfterPrimaryAim), BindingFlags.Static | BindingFlags.NonPublic),
                 label: "Player.UpdateAim");
 
@@ -400,7 +400,7 @@ namespace BALLxPITLocalCoop.Input
                         _wasSecondActivePad = secondNow;
                         CoopPause.TriggerDisconnectPause(CoopLocalization.Text(
                             "P1 controller disconnected! Reconnect controller and resume.",
-                            "Manette J1 deconnectee ! Reconnectez la manette pour reprendre."));
+                            "Manette J1 déconnectée ! Reconnectez la manette pour reprendre."));
                     }
                     else if (_wasSecondActivePad && !secondNow)
                     {
@@ -408,7 +408,7 @@ namespace BALLxPITLocalCoop.Input
                         _wasSecondActivePad = false;
                         CoopPause.TriggerDisconnectPause(CoopLocalization.Text(
                             "P2 controller disconnected! Reconnect controller and resume.",
-                            "Manette J2 deconnectee ! Reconnectez la manette pour reprendre."));
+                            "Manette J2 déconnectée ! Reconnectez la manette pour reprendre."));
                     }
                     else
                     {
@@ -519,8 +519,8 @@ namespace BALLxPITLocalCoop.Input
                         SharedMouseAimEnabled = !SharedMouseAimEnabled;
                         CoopHudAndResults.ShowToast(
                             SharedMouseAimEnabled
-                                ? CoopLocalization.Text("2P Mouse Aim (Both Players): ON", "Visee Souris (2 Joueurs) : OUI")
-                                : CoopLocalization.Text("2P Mouse Aim: OFF (P2 J/I/L)", "Visee Souris J2 : NON (J/I/L)"),
+                                ? CoopLocalization.Text("2P Mouse Aim (Both Players): ON", "Visée Souris (2 Joueurs) : OUI")
+                                : CoopLocalization.Text("2P Mouse Aim: OFF (P2 J/I/L/K)", "Visée Souris J2 : NON (J/I/L/K)"),
                             1.8f);
                     }
                 }
@@ -598,9 +598,10 @@ namespace BALLxPITLocalCoop.Input
             if (_invertY.Value) rightStick.y = -rightStick.y;
 
             float dz = _deadzone.Value;
-            if (rightStick.sqrMagnitude > dz * dz && !(rightStick.y < 0f && Mathf.Abs(rightStick.x) < Math.Max(0.25f, dz)))
+            if (rightStick.sqrMagnitude > dz * dz)
             {
                 GetSecondPlayerAimArcDegrees(out float minAngle, out float maxAngle);
+                if (CoopAimRules.PointsAway(rightStick.x, rightStick.y, minAngle, maxAngle)) return _secondAimDir;
                 float targetDeg = CoopAimRules.TargetDegrees(rightStick.x, rightStick.y, minAngle, maxAngle);
                 float currentDeg = CoopAimRules.TargetDegrees(_secondAimDir.x, _secondAimDir.y, minAngle, maxAngle);
                 float nextDeg = _aimSpeed.Value >= 2000f
@@ -613,16 +614,43 @@ namespace BALLxPITLocalCoop.Input
             return _secondAimDir;
         }
 
+        /// <summary>P2's stick or key input for characters that steer a cursor instead of an angle.</summary>
+        public static Vector2 GetSecondPlayerCursorInput()
+        {
+            if (!CanSecondPlayerAct() || !Application.isFocused) return Vector2.zero;
+            if (_secondPad != null)
+            {
+                Vector2 raw = SafeStickValue(_secondPad.rightStick);
+                if (_invertY.Value) raw.y = -raw.y;
+                Vector2 stick = Stick(raw, _deadzone.Value);
+                if (stick.sqrMagnitude > 0.0001f) return stick;
+            }
+            return ReadP2KeyboardAimVector();
+        }
+
+        public static Vector2 ReadP2KeyboardAimVector()
+        {
+            Vector2 dir = Vector2.zero;
+            if (UnityEngine.Input.GetKey(ModConfig.KeyAimLeft)) dir.x -= 1f;
+            if (UnityEngine.Input.GetKey(ModConfig.KeyAimRight)) dir.x += 1f;
+            if (UnityEngine.Input.GetKey(ModConfig.KeyAimUp)) dir.y += 1f;
+            if (UnityEngine.Input.GetKey(ModConfig.KeyAimDown)) dir.y -= 1f;
+            return dir.sqrMagnitude > 1f ? dir.normalized : dir;
+        }
+
         public static bool ReadSecondPlayerShoot()
         {
             if (!CanSecondPlayerAct())
             {
                 return false;
             }
-            if (_secondAutoShoot)
-            {
-                return true;
-            }
+            // Turn-based runs ignore autofire, as the base game does: ending the turn is a deliberate press.
+            return (_secondAutoShoot && !CoopTurnRules.TurnBased) || ReadSecondPlayerShootButton();
+        }
+
+        public static bool ReadSecondPlayerShootButton()
+        {
+            if (!CanSecondPlayerAct()) return false;
             if (!Application.isFocused)
             {
                 return false;
@@ -763,7 +791,7 @@ namespace BALLxPITLocalCoop.Input
                 return false;
             }
             CharBattleInst ch = CoopCharacterRuntime.CharacterFor(slot);
-            if (ch != null && ch.HasProp(CharProp.kAlwaysShoot))
+            if (ch != null && (ch.HasProp(CharProp.kAlwaysShoot) || ch.HasProp(CharProp.kAI)))
             {
                 return true;
             }
@@ -1047,14 +1075,19 @@ namespace BALLxPITLocalCoop.Input
 
         private static void ResolveMinMaxAngles(BallMgr mgr, out float minAngle, out float maxAngle)
         {
+            if ((BattleSaveData.I?.CurChar?.GetAimMode() ?? AimMode.kDefault) == AimMode.kAnyDir)
+            {
+                minAngle = -90f;
+                maxAngle = 270f;
+                return;
+            }
             Vector2 minDir = mgr.ThetaToAimDir(mgr.GetMinTheta());
             Vector2 maxDir = mgr.ThetaToAimDir(mgr.GetMaxTheta());
-            float a = (Mathf.Atan2(minDir.y, minDir.x) * Mathf.Rad2Deg) % 360f;
-            if (a < 0f) a += 360f;
-            float b = (Mathf.Atan2(maxDir.y, maxDir.x) * Mathf.Rad2Deg) % 360f;
-            if (b < 0f) b += 360f;
-            if (a > b) (a, b) = (b, a);
-            if (a >= 0f && b <= 180f && b - a >= 1f)
+            float a = Mathf.Atan2(minDir.y, minDir.x) * Mathf.Rad2Deg;
+            float b = Mathf.Atan2(maxDir.y, maxDir.x) * Mathf.Rad2Deg;
+            if (b < a) b += 360f;
+            if (b - a > 180f) (a, b) = (b - 360f, a);
+            if (b - a >= 1f)
             {
                 minAngle = a;
                 maxAngle = b;
@@ -1515,7 +1548,7 @@ namespace BALLxPITLocalCoop.Input
                 return false;
             }
             IGamepadTemplate pad = GetPad(0);
-            if (pad == null || (BattleSaveData.I?.CurChar?.HasProp(CharProp.kAimless) ?? false))
+            if (pad == null || !AcceptsDirectionalAim(BattleSaveData.I?.CurChar))
             {
                 return false;
             }
@@ -1524,18 +1557,23 @@ namespace BALLxPITLocalCoop.Input
             if (_invertY.Value) value.y = -value.y;
 
             float dz = _deadzone.Value;
-            if (value.sqrMagnitude <= dz * dz || (value.y < 0f && Mathf.Abs(value.x) < Math.Max(0.25f, dz)))
+            if (value.sqrMagnitude <= dz * dz)
             {
                 // When P1 right stick is idle, do NOT clobber SetAimDir (lets resets / auto-aim / left-stick aim work).
                 return false;
             }
 
             ResolveMinMaxAngles(BallMgr.I, out float minAngle, out float maxAngle);
+            if (CoopAimRules.PointsAway(value.x, value.y, minAngle, maxAngle)) return false;
             float target = CoopAimRules.TargetDegrees(value.x, value.y, minAngle, maxAngle);
             float rad = target * (MathF.PI / 180f);
             direction = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             return true;
         }
+
+        /// <summary>False for characters whose aim belongs to the game: random aim, AI pilots, and free cursors.</summary>
+        private static bool AcceptsDirectionalAim(CharBattleInst ch) =>
+            ch == null || !(ch.HasProp(CharProp.kAimless) || ch.HasProp(CharProp.kAI) || ch.UsesFreeCursor());
 
         private static void BeforePrimarySetAim(Player __instance, ref Vector2 __0)
         {

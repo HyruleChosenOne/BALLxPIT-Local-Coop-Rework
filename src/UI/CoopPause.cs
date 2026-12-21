@@ -19,7 +19,7 @@ namespace BALLxPITLocalCoop.UI
     public static class CoopPause
     {
         private const int PauseActionCount = 5;
-        private const int PauseSettingsCount = 6;
+        private const int PauseSettingsCount = 7;
 
         private static readonly PauseInputGate Gate = new PauseInputGate();
         private static bool _installed;
@@ -35,6 +35,15 @@ namespace BALLxPITLocalCoop.UI
         private static float _nextNavAt;
         private static float _p1NavYAt;
         private static float _p2NextNavAt;
+
+        // Restart and Return to Base throw the run away, so they need a second press on the same button.
+        private const float ConfirmSeconds = 4f;
+        private static int _confirmAction = -1;
+        private static float _confirmUntil;
+
+        private static readonly string[] ItemText = new string[2];
+        private static readonly IntPtr[] ItemTextInfo = new IntPtr[2];
+        private static readonly int[] ItemTextLevel = new int[2];
 
         public static string DisconnectNotice { get; private set; }
         public static float DisconnectNoticeUntil { get; private set; }
@@ -176,6 +185,8 @@ namespace BALLxPITLocalCoop.UI
                     _pauseSubSettings = false;
                     _pauseInputDropdown = false;
                     _pauseCursor = 0;
+                    _confirmAction = -1;
+                    ItemTextInfo[0] = ItemTextInfo[1] = IntPtr.Zero;
                     _p1InspectCursor = 0;
                     _p2InspectCursor = 0;
                     _nextNavAt = Time.unscaledTime + 0.16f;
@@ -589,8 +600,17 @@ namespace BALLxPITLocalCoop.UI
             return true;
         }
 
+        private static bool AwaitingConfirm(int index) => _confirmAction == index && Time.unscaledTime < _confirmUntil;
+
         private static void ExecutePauseAction(int index)
         {
+            if ((index == 3 || index == 4) && !AwaitingConfirm(index))
+            {
+                _confirmAction = index;
+                _confirmUntil = Time.unscaledTime + ConfirmSeconds;
+                return;
+            }
+            _confirmAction = -1;
             switch (index)
             {
                 case 0: ResumeRun(); break;
@@ -615,6 +635,7 @@ namespace BALLxPITLocalCoop.UI
                 case 3: CoopBalance.ToggleAutoPickMaxed(); break;
                 case 4: PlayerPalette.CyclePlayerColor(0, delta); break;
                 case 5: PlayerPalette.CyclePlayerColor(1, delta); break;
+                case 6: GamepadRouter.SharedMouseAimEnabled = !GamepadRouter.SharedMouseAimEnabled; break;
             }
         }
 
@@ -638,8 +659,12 @@ namespace BALLxPITLocalCoop.UI
                 CoopLocalization.Text("Resume", "Reprendre"),
                 CoopLocalization.Text("Co-op Settings", "Options Co-op"),
                 CoopLocalization.Text("Game Settings", "Paramètres"),
-                CoopLocalization.Text("Restart", "Recommencer"),
-                CoopLocalization.Text("Return to Base", "Village")
+                AwaitingConfirm(3)
+                    ? CoopLocalization.Text("Restart: sure?", "Recommencer : sûr ?")
+                    : CoopLocalization.Text("Restart", "Recommencer"),
+                AwaitingConfirm(4)
+                    ? CoopLocalization.Text("Leave run: sure?", "Quitter : sûr ?")
+                    : CoopLocalization.Text("Return to Base", "Village")
             };
             ChoiceOverlay.SetPauseActionBar(actionLabels, _pauseCursor);
 
@@ -675,7 +700,8 @@ namespace BALLxPITLocalCoop.UI
                 $"{CoopLocalization.Text("Input Mode:", "Mode d'entrées :")}  [{GamepadRouter.InputPresetLabel(GamepadRouter.CurrentInputPresetIndex())}]",
                 $"{CoopLocalization.Text("Auto-Pick Maxed:", "Auto-choisir si plein :")}  < {autoPickVal} >",
                 $"{CoopLocalization.Text("Player 1 Color:", "Couleur Joueur 1 :")}  <color=#{p1Hex}><b>[{p1ColorName}]</b></color>",
-                $"{CoopLocalization.Text("Player 2 Color:", "Couleur Joueur 2 :")}  <color=#{p2Hex}><b>[{p2ColorName}]</b></color>"
+                $"{CoopLocalization.Text("Player 2 Color:", "Couleur Joueur 2 :")}  <color=#{p2Hex}><b>[{p2ColorName}]</b></color>",
+                $"{CoopLocalization.Text("Shared Mouse Aim (KB+Arrows):", "Visée Souris 2J (Clavier) :")}  < {(GamepadRouter.SharedMouseAimEnabled ? CoopLocalization.Text("ON", "OUI") : CoopLocalization.Text("OFF", "NON"))} >"
             };
 
             ChoiceOverlay.SetPlayerHeader(0, CoopLocalization.Text("MID-RUN CONFIGURATION", "CONFIGURATION EN PARTIE"));
@@ -730,7 +756,43 @@ namespace BALLxPITLocalCoop.UI
                 $"DPS: {dps}   |   Kills: {CoopRoundStats.Kills[slot]}   |   DMG: {CoopRoundStats.Damage[slot]:N0}\nInput: {GamepadRouter.SlotInputLabel(slot)}",
                 $"DPS : {dps}   |   Kills : {CoopRoundStats.Kills[slot]}   |   Dégâts : {CoopRoundStats.Damage[slot]:N0}\nEntrée : {GamepadRouter.SlotInputLabel(slot)}");
             ChoiceOverlay.SetEquipmentSummary(slot, summary, portrait);
-            ChoiceOverlay.Options(slot, items, icons, selectedIdx);
+            ChoiceOverlay.Options(slot, items, icons, selectedIdx, description: SelectedItemText(slot, selectedIdx), lowDescription: true);
+        }
+
+        /// <summary>What the highlighted ball or artifact does, rebuilt only when the highlight moves.</summary>
+        private static string SelectedItemText(int slot, int row)
+        {
+            var heroes = CoopCharacterRuntime.HeroesFor(slot);
+            int heroCount = heroes != null ? heroes.Count : 0;
+            int ballCap = Math.Max(4, BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4);
+            int passiveStart = 1 + Math.Max(ballCap, heroCount) + 1;
+            var passives = CoopCharacterRuntime.PassivesFor(slot);
+
+            UpgradeInfo info = null;
+            int level = 0;
+            if (row >= 1 && row <= heroCount)
+            {
+                info = heroes[row - 1].GetInfo();
+                level = heroes[row - 1].Lvl;
+            }
+            else if (passives != null && row >= passiveStart && row - passiveStart < passives.Count)
+            {
+                info = passives[row - passiveStart].GetInfo();
+                level = passives[row - passiveStart].Lvl;
+            }
+            if (info == null)
+            {
+                return CoopLocalization.Text("Highlight a ball or artifact to see what it does.", "Choisissez une boule ou un artefact pour voir son effet.");
+            }
+
+            IntPtr ptr = HarmonyHelper.Ptr(info);
+            if (ItemTextInfo[slot] != ptr || ItemTextLevel[slot] != level)
+            {
+                ItemTextInfo[slot] = ptr;
+                ItemTextLevel[slot] = level;
+                ItemText[slot] = CoopDecisions.OwnedItemDescription(slot, info, level);
+            }
+            return ItemText[slot] ?? string.Empty;
         }
 
         private static void BuildPlayerLoadoutRows(int slot, out string[] itemsOut, out Sprite[] iconsOut)

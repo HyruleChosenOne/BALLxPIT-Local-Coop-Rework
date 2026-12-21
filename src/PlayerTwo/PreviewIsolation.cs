@@ -308,6 +308,13 @@ namespace BALLxPITLocalCoop.PlayerTwo
                     _cursorImage.color = tint;
                 }
 
+                if (PlayerTwoCursor.Active)
+                {
+                    PositionCursorVisual(PlayerTwoCursor.ScreenPos);
+                    ShowAimCursor();
+                    return;
+                }
+
                 if (useNativeMouseOverlay && TryPositionOverNativeCursor())
                 {
                     ShowAimCursor();

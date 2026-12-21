@@ -23,7 +23,7 @@ namespace BALLxPITLocalCoop.Core
         public const string PluginGuid = "hyrule.ballxpit.localcoop";
         public const string PluginName = "LocalCoopRework";
         public const string PluginId = "BALLxPITLocalCoop";
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "1.0.1";
 
         private static Harmony _harmony;
         private static CoopHost _coopHost;
@@ -59,6 +59,8 @@ namespace BALLxPITLocalCoop.Core
             CoopMode.Install(_harmony);
             CoopBalance.Install(_harmony, Log);
             CoopCharacterRuntime.Install(_harmony);
+            CoopTurnRules.Install(_harmony);
+            PlayerTwoCursor.Install(_harmony);
             CoopVitals.Install(_harmony);
             CoopPickups.Install(_harmony);
             CoopCombat.Install(_harmony);
@@ -109,6 +111,7 @@ namespace BALLxPITLocalCoop.Core
                 HarmonyHelper.SafeInvoke(CoopCombat.Shutdown, "CoopCombat.Shutdown");
                 HarmonyHelper.SafeInvoke(CoopPickups.Shutdown, "CoopPickups.Shutdown");
                 HarmonyHelper.SafeInvoke(CoopVitals.Shutdown, "CoopVitals.Shutdown");
+                HarmonyHelper.SafeInvoke(CoopTurnRules.Shutdown, "CoopTurnRules.Shutdown");
                 HarmonyHelper.SafeInvoke(CoopCharacterRuntime.Shutdown, "CoopCharacterRuntime.Shutdown");
                 HarmonyHelper.SafeInvoke(CoopBalance.Shutdown, "CoopBalance.Shutdown");
 
@@ -157,6 +160,7 @@ namespace BALLxPITLocalCoop.Core
             CoopRevivePrompt.Tick();
             CoopVitals.Tick();
             CoopCombat.Tick();
+            CoopTurnRules.Tick();
             CoopPause.Tick();
             CoopComfort.Tick();
             CoopRoundStats.Tick();
