@@ -31,6 +31,7 @@ namespace BALLxPITLocalCoop.Input
         private static ConfigEntry<bool> _p2MouseMode => ModConfig.P2MouseAndArrows;
 
         private static readonly ControllerRoles Roles = new ControllerRoles();
+        private static readonly ControllerFrameAim FirstTurn = new ControllerFrameAim();
         private static readonly ControllerFrameAim SecondTurn = new ControllerFrameAim();
         private static readonly HashSet<int> _prevLeftStickDownIds = new HashSet<int>();
         private static readonly HashSet<int> _townActiveDownScratch = new HashSet<int>();
@@ -604,14 +605,26 @@ namespace BALLxPITLocalCoop.Input
                 if (CoopAimRules.PointsAway(rightStick.x, rightStick.y, minAngle, maxAngle)) return _secondAimDir;
                 float targetDeg = CoopAimRules.TargetDegrees(rightStick.x, rightStick.y, minAngle, maxAngle);
                 float currentDeg = CoopAimRules.TargetDegrees(_secondAimDir.x, _secondAimDir.y, minAngle, maxAngle);
-                float nextDeg = _aimSpeed.Value >= 2000f
-                    ? targetDeg
-                    : SecondTurn.Update(Time.frameCount, Time.deltaTime, currentDeg, targetDeg, _aimSpeed.Value, minAngle, maxAngle);
+                float speed = AimTurnSpeed(currentDeg, targetDeg, Stick(rightStick, dz).magnitude);
+                float nextDeg = SecondTurn.Update(Time.frameCount, Time.deltaTime, currentDeg, targetDeg, speed, minAngle, maxAngle);
                 float rad = nextDeg * (MathF.PI / 180f);
                 _secondAimDir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             }
 
             return _secondAimDir;
+        }
+
+        /// <summary>
+        /// Degrees per second, matching Player.MoveToAimDir: faster the further the stick is tilted and the further the aim
+        /// has to travel, scaled by the game's controller sensitivity setting. AimTurnSpeed stays an upper limit.
+        /// </summary>
+        public static float AimTurnSpeed(float currentDeg, float targetDeg, float tilt)
+        {
+            float cap = _aimSpeed != null ? _aimSpeed.Value : 1080f;
+            if (PlayerPrefsMgr.IsSuperSpeed()) return cap;
+            float travel = Mathf.Abs(Mathf.DeltaAngle(currentDeg, targetDeg)) * Mathf.Deg2Rad;
+            float speed = 3.5f * Mathf.Clamp(travel, 0.5f, 1.5f) * Mathf.Clamp01(tilt) * PlayerPrefsMgr.sControllerSensitivity;
+            return Mathf.Min(cap, speed * Mathf.Rad2Deg);
         }
 
         /// <summary>P2's stick or key input for characters that steer a cursor instead of an angle.</summary>
@@ -764,7 +777,7 @@ namespace BALLxPITLocalCoop.Input
 
         public static void VibratePad(int slot, float intensity, float duration)
         {
-            if (!ReInput.isReady)
+            if (!ReInput.isReady || !PlayerPrefsMgr.sUseVibration)
             {
                 return;
             }
@@ -800,6 +813,7 @@ namespace BALLxPITLocalCoop.Input
 
         public static void ResetInputSession()
         {
+            FirstTurn.Reset();
             SecondTurn.Reset();
             _secondAimDir = Vector2.up;
             _secondAutoShoot = true;
@@ -1559,6 +1573,7 @@ namespace BALLxPITLocalCoop.Input
             float dz = _deadzone.Value;
             if (value.sqrMagnitude <= dz * dz)
             {
+                FirstTurn.Reset();
                 // When P1 right stick is idle, do NOT clobber SetAimDir (lets resets / auto-aim / left-stick aim work).
                 return false;
             }
@@ -1566,7 +1581,10 @@ namespace BALLxPITLocalCoop.Input
             ResolveMinMaxAngles(BallMgr.I, out float minAngle, out float maxAngle);
             if (CoopAimRules.PointsAway(value.x, value.y, minAngle, maxAngle)) return false;
             float target = CoopAimRules.TargetDegrees(value.x, value.y, minAngle, maxAngle);
-            float rad = target * (MathF.PI / 180f);
+            Vector2 last = player.GetLastAimDir();
+            float current = CoopAimRules.TargetDegrees(last.x, last.y, minAngle, maxAngle);
+            float speed = AimTurnSpeed(current, target, Stick(value, dz).magnitude);
+            float rad = FirstTurn.Update(Time.frameCount, Time.deltaTime, current, target, speed, minAngle, maxAngle) * (MathF.PI / 180f);
             direction = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             return true;
         }

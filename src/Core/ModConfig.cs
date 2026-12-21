@@ -92,7 +92,7 @@ namespace BALLxPITLocalCoop.Core
             Deadzone = _config.Bind("Input", "Deadzone", 0.18f,
                 new ConfigDescription("Radial analog stick deadzone.", new AcceptableValueRange<float>(0.05f, 0.5f)));
             AimTurnSpeed = _config.Bind("Input", "AimTurnSpeed", 1080f,
-                new ConfigDescription("Maximum P2 aim turn speed in degrees per second.", new AcceptableValueRange<float>(30f, 2160f)));
+                new ConfigDescription("Upper limit for stick and key aim, in degrees per second. The game's own controller sensitivity setting decides the normal speed.", new AcceptableValueRange<float>(30f, 2160f)));
             InvertY = _config.Bind("Input", "InvertY", false,
                 "Invert both vertical sticks only if your controller uses reversed Y.");
             P2MouseAndArrows = _config.Bind("Input", "P2MouseAndArrows", true,

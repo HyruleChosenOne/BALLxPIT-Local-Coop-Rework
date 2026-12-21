@@ -764,7 +764,7 @@ namespace BALLxPITLocalCoop.UI
         {
             var heroes = CoopCharacterRuntime.HeroesFor(slot);
             int heroCount = heroes != null ? heroes.Count : 0;
-            int ballCap = Math.Max(4, BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4);
+            int ballCap = CoopCharacterRuntime.MaxBalls(slot);
             int passiveStart = 1 + Math.Max(ballCap, heroCount) + 1;
             var passives = CoopCharacterRuntime.PassivesFor(slot);
 
@@ -802,7 +802,7 @@ namespace BALLxPITLocalCoop.UI
 
             var heroes = CoopCharacterRuntime.HeroesFor(slot);
             int heroCount = heroes != null ? heroes.Count : 0;
-            int ballCap = Math.Max(4, BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4);
+            int ballCap = CoopCharacterRuntime.MaxBalls(slot);
             int shownBallCap = Math.Max(ballCap, heroCount);
             items.Add($"<color=#5CD6FF>--- {CoopLocalization.Text("BALLS", "BOULES")} ({heroCount}/{ballCap}) ---</color>");
             icons.Add(null);
@@ -823,7 +823,7 @@ namespace BALLxPITLocalCoop.UI
 
             var passives = CoopCharacterRuntime.PassivesFor(slot);
             int passCount = passives != null ? passives.Count : 0;
-            int passCap = Math.Max(4, BuildingMgr.I != null && BuildingMgr.I.NumPassiveSlots > 0 ? BuildingMgr.I.NumPassiveSlots : 4);
+            int passCap = CoopCharacterRuntime.MaxPassives(slot);
             int shownPassCap = Math.Max(passCap, passCount);
             items.Add($"<color=#C996FF>--- {CoopLocalization.Text("ARTIFACTS", "ARTEFACTS")} ({passCount}/{passCap}) ---</color>");
             icons.Add(null);

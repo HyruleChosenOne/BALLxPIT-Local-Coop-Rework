@@ -53,8 +53,6 @@ Player 2's keys can be changed in `BepInEx/config/BALLxPITLocalCoop.cfg`.
 
 ## Known issues
 
-- Player 2's gamepad aim can feel too fast. Lowering `AimTurnSpeed` in the config file slows it down.
-- The Ball Bearer has been reported stuck at 4 balls in co-op.
 - The Fuser Reactor Consumable mod does not work alongside this one.
 - The first start after installing BepInEx can sit on a black window for up to half a minute.
 

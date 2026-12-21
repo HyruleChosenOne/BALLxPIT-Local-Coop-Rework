@@ -799,6 +799,7 @@ namespace BALLxPITLocalCoop.UI
         }
 
         private static bool IsValidChoiceForCurrentPlayer(
+            int slot,
             UpgradeChoice c,
             HashSet<IntPtr> seenInfos,
             HashSet<string> seenKeys)
@@ -829,7 +830,7 @@ namespace BALLxPITLocalCoop.UI
                             }
                         }
                     }
-                    int cap = BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4;
+                    int cap = CoopCharacterRuntime.MaxBalls(slot);
                     int owned = heroes != null ? heroes.Count : 0;
                     if (c.IsNew)
                     {
@@ -866,7 +867,7 @@ namespace BALLxPITLocalCoop.UI
                             }
                         }
                     }
-                    int cap = BuildingMgr.I != null && BuildingMgr.I.NumPassiveSlots > 0 ? BuildingMgr.I.NumPassiveSlots : 4;
+                    int cap = CoopCharacterRuntime.MaxPassives(slot);
                     int owned = passives != null ? passives.Count : 0;
                     if (c.IsNew)
                     {
@@ -887,6 +888,7 @@ namespace BALLxPITLocalCoop.UI
         }
 
         private static void Append(
+            int slot,
             List<Option> target,
             Il2CppSystem.Collections.Generic.List<UpgradeChoice> choices,
             HashSet<IntPtr> seenInfos,
@@ -901,7 +903,7 @@ namespace BALLxPITLocalCoop.UI
                 if (c == null || c.Info == null) continue;
                 IntPtr infoPtr = HarmonyHelper.Ptr(c.Info);
                 if (excludeInfos != null && infoPtr != IntPtr.Zero && excludeInfos.Contains(infoPtr)) continue;
-                if (IsValidChoiceForCurrentPlayer(c, seenInfos, seenKeys))
+                if (IsValidChoiceForCurrentPlayer(slot, c, seenInfos, seenKeys))
                 {
                     var opt = new Option { Name = UpgradeName(c), Upgrade = c };
                     PopulateOptionViewModelInSlotContext(opt);
@@ -923,7 +925,7 @@ namespace BALLxPITLocalCoop.UI
                 AllFuserEvos[slot].Clear();
                 AllFuserCombos[slot].Clear();
 
-                Append(AllFuserEvos[slot], UI._availMerges, seenInfos, seenKeys);
+                Append(slot, AllFuserEvos[slot], UI._availMerges, seenInfos, seenKeys);
 
                 var heroes = BattleSaveData.I.Heroes;
                 if (heroes != null)
@@ -974,7 +976,7 @@ namespace BALLxPITLocalCoop.UI
 
             if (UI._choices != null && UI._choices.Count > 0)
             {
-                Append(target, UI._choices, seenInfos, seenKeys, excludeInfos);
+                Append(slot, target, UI._choices, seenInfos, seenKeys, excludeInfos);
             }
 
             int desiredCount = DesiredChoiceCount();
@@ -983,30 +985,30 @@ namespace BALLxPITLocalCoop.UI
                 var pool = new List<Option>(16);
                 if (UI.Type != LevelUpType.kBonusPassive)
                 {
-                    Append(pool, UI._availHeroUpgrades, seenInfos, seenKeys, excludeInfos);
-                    Append(pool, UI._availNewHeroes, seenInfos, seenKeys, excludeInfos);
+                    Append(slot, pool, UI._availHeroUpgrades, seenInfos, seenKeys, excludeInfos);
+                    Append(slot, pool, UI._availNewHeroes, seenInfos, seenKeys, excludeInfos);
                 }
                 if (UI.Type != LevelUpType.kBonusBall)
                 {
-                    Append(pool, UI._availPassiveUpgrades, seenInfos, seenKeys, excludeInfos);
-                    Append(pool, UI._availNewPassives, seenInfos, seenKeys, excludeInfos);
-                    Append(pool, UI._availPetUpgrades, seenInfos, seenKeys, excludeInfos);
-                    Append(pool, UI._availNewPetUpgrades, seenInfos, seenKeys, excludeInfos);
+                    Append(slot, pool, UI._availPassiveUpgrades, seenInfos, seenKeys, excludeInfos);
+                    Append(slot, pool, UI._availNewPassives, seenInfos, seenKeys, excludeInfos);
+                    Append(slot, pool, UI._availPetUpgrades, seenInfos, seenKeys, excludeInfos);
+                    Append(slot, pool, UI._availNewPetUpgrades, seenInfos, seenKeys, excludeInfos);
                 }
                 if (pool.Count == 0 && excludeInfos != null && excludeInfos.Count > 0)
                 {
-                    if (UI._choices != null) Append(pool, UI._choices, seenInfos, seenKeys, null);
+                    if (UI._choices != null) Append(slot, pool, UI._choices, seenInfos, seenKeys, null);
                     if (UI.Type != LevelUpType.kBonusPassive)
                     {
-                        Append(pool, UI._availHeroUpgrades, seenInfos, seenKeys, null);
-                        Append(pool, UI._availNewHeroes, seenInfos, seenKeys, null);
+                        Append(slot, pool, UI._availHeroUpgrades, seenInfos, seenKeys, null);
+                        Append(slot, pool, UI._availNewHeroes, seenInfos, seenKeys, null);
                     }
                     if (UI.Type != LevelUpType.kBonusBall)
                     {
-                        Append(pool, UI._availPassiveUpgrades, seenInfos, seenKeys, null);
-                        Append(pool, UI._availNewPassives, seenInfos, seenKeys, null);
-                        Append(pool, UI._availPetUpgrades, seenInfos, seenKeys, null);
-                        Append(pool, UI._availNewPetUpgrades, seenInfos, seenKeys, null);
+                        Append(slot, pool, UI._availPassiveUpgrades, seenInfos, seenKeys, null);
+                        Append(slot, pool, UI._availNewPassives, seenInfos, seenKeys, null);
+                        Append(slot, pool, UI._availPetUpgrades, seenInfos, seenKeys, null);
+                        Append(slot, pool, UI._availNewPetUpgrades, seenInfos, seenKeys, null);
                     }
                 }
 
@@ -2199,8 +2201,8 @@ namespace BALLxPITLocalCoop.UI
             var passives = CoopCharacterRuntime.PassivesFor(slot);
             int hCount = heroes != null ? heroes.Count : 0;
             int pCount = passives != null ? passives.Count : 0;
-            int maxBalls = BuildingMgr.I != null ? Math.Max(hCount, BuildingMgr.I.NumBallSlots) : hCount;
-            int maxPassives = BuildingMgr.I != null ? Math.Max(pCount, BuildingMgr.I.NumPassiveSlots) : pCount;
+            int maxBalls = Math.Max(hCount, CoopCharacterRuntime.MaxBalls(slot));
+            int maxPassives = Math.Max(pCount, CoopCharacterRuntime.MaxPassives(slot));
             int curHp = Mathf.CeilToInt(CoopVitals.Life.Health[slot]);
             int maxHp = Mathf.CeilToInt(CoopVitals.Life.Maximum[slot]);
             return $"<color=#5CD6FF>{CoopLocalization.Text("Balls", "Balles")}:</color> {hCount}/{maxBalls}" +

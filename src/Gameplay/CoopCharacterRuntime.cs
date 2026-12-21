@@ -620,6 +620,27 @@ namespace BALLxPITLocalCoop.Gameplay
         }
 
         public static Player PlayerFor(int slot) => slot == 1 ? PlayerTwoRuntime.PlayerTwo : (PlayerTwoRuntime.PlayerOne ?? Player.I);
+
+        /// <summary>Ball slots for this player's character, as in StatUtl.GetMaxHeroes: doubled for The Ball Bearer, two for the Packrat.</summary>
+        public static int MaxBalls(int slot)
+        {
+            int slots = BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4;
+            CharBattleInst ch = CharacterFor(slot);
+            if (ch != null && ch.HasProp(CharProp.kDoubleBalls)) return slots * 2;
+            return ch != null && ch.HasProp(CharProp.kDoublePassives) ? 2 : slots;
+        }
+
+        /// <summary>Passive slots for this player's character, as in StatUtl.GetMaxPassives.</summary>
+        public static int MaxPassives(int slot)
+        {
+            int slots = BuildingMgr.I != null && BuildingMgr.I.NumPassiveSlots > 0 ? BuildingMgr.I.NumPassiveSlots : 4;
+            CharBattleInst ch = CharacterFor(slot);
+            if (ch != null && ch.HasProp(CharProp.kDoubleBalls)) return 0;
+            if (ch == null || !ch.HasProp(CharProp.kDoublePassives)) return slots;
+            int balls = BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4;
+            return slots + balls - 2;
+        }
+
         public static CharBattleInst CharacterFor(int slot) => slot == 1 ? _secondChar : (_firstChar ?? BattleSaveData.I?.CurChar);
         public static Il2CppSystem.Collections.Generic.List<HeroInst> HeroesFor(int slot) =>
             slot == 1 ? SecondHeroes : (_firstHeroes ?? BattleSaveData.I?.Heroes);

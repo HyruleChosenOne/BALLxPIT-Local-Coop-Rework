@@ -586,8 +586,7 @@ namespace BALLxPITLocalCoop.UI
 
                 var heroes = CoopCharacterRuntime.HeroesFor(i);
                 int heroCount = heroes != null ? Math.Min(8, heroes.Count) : 0;
-                int rawBallCap = BuildingMgr.I != null && BuildingMgr.I.NumBallSlots > 0 ? BuildingMgr.I.NumBallSlots : 4;
-                int ballCap = Math.Clamp(rawBallCap, Math.Max(4, heroCount), 8);
+                int ballCap = Math.Clamp(CoopCharacterRuntime.MaxBalls(i), heroCount, 8);
                 for (int j = 0; j < 8; j++)
                 {
                     if (j < heroCount) SetSkillSlot(i, j, heroes[j].GetInfo(), heroes[j].Lvl);
@@ -597,8 +596,7 @@ namespace BALLxPITLocalCoop.UI
 
                 var passives = CoopCharacterRuntime.PassivesFor(i);
                 int passCount = passives != null ? Math.Min(8, passives.Count) : 0;
-                int rawPassCap = BuildingMgr.I != null && BuildingMgr.I.NumPassiveSlots > 0 ? BuildingMgr.I.NumPassiveSlots : 4;
-                int passCap = Math.Clamp(rawPassCap, Math.Max(4, passCount), 8);
+                int passCap = Math.Clamp(CoopCharacterRuntime.MaxPassives(i), passCount, 8);
                 for (int k = 0; k < 8; k++)
                 {
                     if (k < passCount) SetSkillSlot(i, 8 + k, passives[k].GetInfo(), passives[k].Lvl);

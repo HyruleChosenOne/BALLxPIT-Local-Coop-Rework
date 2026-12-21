@@ -448,7 +448,7 @@ namespace BALLxPITLocalCoop.PlayerTwo
             if (CoopAimRules.PointsAway(aimInput.x, aimInput.y, minAngle, maxAngle)) return;
             float targetAngle = CoopAimRules.TargetDegrees(aimInput.x, aimInput.y, minAngle, maxAngle);
             float currentAngle = CoopAimRules.TargetDegrees(_aimDir.x, _aimDir.y, minAngle, maxAngle);
-            float turnSpeed = ModConfig.AimTurnSpeed != null ? ModConfig.AimTurnSpeed.Value : 1080f;
+            float turnSpeed = GamepadRouter.AimTurnSpeed(currentAngle, targetAngle, 1f);
             float nextRad = CoopAimRules.TurnDegrees(currentAngle, targetAngle, turnSpeed * Time.deltaTime, CoopAimRules.IsFullCircle(minAngle, maxAngle)) * Mathf.Deg2Rad;
             _aimDir = new Vector2(Mathf.Cos(nextRad), Mathf.Sin(nextRad));
             GamepadRouter.SyncSecondAimFromExternal(_aimDir);
