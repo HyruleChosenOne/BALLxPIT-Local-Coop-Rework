@@ -19,7 +19,7 @@
   <img src="assets/gameplay-framed.png" alt="The Repentant and The Cohabitants fighting together in the pit" width="720" />
 </p>
 
-<h2><img src="assets/section-features.png" alt="Features" width="100%" /></h2>
+<h3><img src="assets/section-features.png" alt="Features" width="100%" /></h3>
 
 - **Two characters, two builds.** Each player picks a character and gets their own balls, passives, health, aim and HUD.
 - **Your save, your town.** Co-op runs use your building bonuses and bring back gold, blueprints, resources and clears. Both characters earn XP and get credit.
@@ -30,7 +30,7 @@
 - **Looks like the game.** Menus and HUD use BALL x PIT's own panels, buttons, fonts and sounds.
 - **Solo is untouched.** It sits right next to the co-op button in town.
 
-<h2><img src="assets/section-install.png" alt="Installation" width="100%" /></h2>
+<h3><img src="assets/section-install.png" alt="Installation" width="100%" /></h3>
 
 1. Install [BepInEx 6 for Unity IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be), and start the game with it once.
 2. Remove any older co-op plugin from `BepInEx/plugins`, such as `CoopBalance.dll` or `TwoGamepads.dll`.
@@ -40,7 +40,7 @@
 
 > To uninstall, delete `BALLxPITLocalCoop.dll`.
 
-<h2><img src="assets/section-controls.png" alt="Controls" width="100%" /></h2>
+<h3><img src="assets/section-controls.png" alt="Controls" width="100%" /></h3>
 
 Player 1 uses the game's normal controls.
 
@@ -54,7 +54,7 @@ Player 1 uses the game's normal controls.
 
 **Input modes:** keyboard and mouse with a gamepad, two gamepads, or both players on one keyboard.
 
-<h2><img src="assets/section-settings.png" alt="Settings" width="100%" /></h2>
+<h3><img src="assets/section-settings.png" alt="Settings" width="100%" /></h3>
 
 Difficulty, game speed, input mode, player colours and shared mouse aim can be changed in town or from the pause menu.
 
@@ -62,7 +62,7 @@ Difficulty, game speed, input mode, player colours and shared mouse aim can be c
 - **Player 2's keys** and the stick deadzone are in `BepInEx/config/BALLxPITLocalCoop.cfg`.
 - **Aim speed and vibration** follow the game's own controller settings.
 
-<h2><img src="assets/section-issues.png" alt="Known issues" width="100%" /></h2>
+<h3><img src="assets/section-issues.png" alt="Known issues" width="100%" /></h3>
 
 - **Fuser Reactor Consumable:** that mod does not work alongside this one.
 - **The Rogue** can move abruptly and stop.
@@ -70,7 +70,7 @@ Difficulty, game speed, input mode, player colours and shared mouse aim can be c
 
 Found something else? [Open an issue](../../issues), say which characters you were playing, and attach `BepInEx/LogOutput.log`.
 
-<h2><img src="assets/section-building.png" alt="Building" width="100%" /></h2>
+<h3><img src="assets/section-building.png" alt="Building" width="100%" /></h3>
 
 You need the .NET 6 SDK and a copy of the game that has been started once with BepInEx.
 
@@ -80,7 +80,7 @@ dotnet build BALLxPITLocalCoop.csproj -c Release -p:GameDir="C:\Path\To\BALLxPIT
 
 This also copies the DLL into the game's plugin folder. Forks are welcome.
 
-<h2><img src="assets/section-credits.png" alt="Credits" width="100%" /></h2>
+<h3><img src="assets/section-credits.png" alt="Credits" width="100%" /></h3>
 
 - **[HyruleChosenOne](https://github.com/HyruleChosenOne)**: creator and maintainer of this rework
 - **sparrowsj**: the original [BALLxPIT Local Coop](https://www.nexusmods.com/ballxpit/mods/24), which first got a second player into the game
